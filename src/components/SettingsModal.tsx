@@ -1,25 +1,59 @@
 import { useEffect, useState } from 'react';
 import {
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   Eye,
   EyeOff,
   Loader2,
   PlugZap,
+  RefreshCw,
+  RotateCcw,
+  Sparkles,
   X,
   XCircle,
 } from 'lucide-react';
 import {
   PROVIDER_PRESETS,
+  fetchAvailableModels,
   getPresetById,
   testConnection,
 } from '../engine/provider';
-import type { ProviderPresetId, ProviderSettings } from '../engine/types';
+import type {
+  JsonMode,
+  ProviderPresetId,
+  ProviderSettings,
+  ReasoningEffort,
+} from '../engine/types';
 
 interface SettingsModalProps {
   isOpen: boolean;
   settings: ProviderSettings;
   onSave: (next: ProviderSettings) => void;
   onClose: () => void;
+}
+
+function validateExtraBodyJson(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Invalid JSON syntax';
+    return `Invalid JSON: ${msg}`;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return 'Must be a JSON object (e.g. {"dry_multiplier": 0.8}).';
+  }
+  return null;
+}
+
+function parseOptionalNumberInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const num = Number(trimmed);
+  return Number.isFinite(num) ? num : null;
 }
 
 export function SettingsModal({
@@ -30,6 +64,15 @@ export function SettingsModal({
 }: SettingsModalProps) {
   const [draft, setDraft] = useState<ProviderSettings>(settings);
   const [showKey, setShowKey] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+
+  const [fetchingModels, setFetchingModels] = useState(false);
+  const [fetchedModels, setFetchedModels] = useState<string[]>([]);
+  const [modelsStatus, setModelsStatus] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{
     ok: boolean;
@@ -40,24 +83,100 @@ export function SettingsModal({
 
   useEffect(() => {
     if (isOpen) {
-      setDraft(settings);
+      setDraft({
+        ...settings,
+        maxTokens: settings.maxTokens ?? 2048,
+        temperature: settings.temperature ?? 0.85,
+        reasoningEffort: settings.reasoningEffort ?? 'default',
+        minP: settings.minP ?? null,
+        topP: settings.topP ?? null,
+        repeatPenalty: settings.repeatPenalty ?? null,
+        jsonMode: settings.jsonMode ?? 'prompt-only',
+        extraBodyJson: settings.extraBodyJson ?? '',
+      });
       setTestResult(null);
+      setFetchedModels([]);
+      setModelsStatus(null);
+      setAdvancedOpen(false);
     }
   }, [isOpen, settings]);
 
   if (!isOpen) return null;
 
   const activePreset = getPresetById(draft.preset);
+  const extraBodyError =
+    draft.preset !== 'mock'
+      ? validateExtraBodyJson(draft.extraBodyJson ?? '')
+      : null;
 
   const selectPreset = (presetId: ProviderPresetId) => {
     const p = getPresetById(presetId);
     setTestResult(null);
+    setFetchedModels([]);
+    setModelsStatus(null);
     setDraft((prev) => ({
       ...prev,
       preset: presetId,
       baseUrl: p.baseUrl,
       model: p.defaultModel || prev.model,
       apiKey: presetId === 'mock' ? '' : prev.apiKey,
+    }));
+  };
+
+  const handleFetchModels = async () => {
+    setFetchingModels(true);
+    setModelsStatus(null);
+    try {
+      const models = await fetchAvailableModels(draft.baseUrl, draft.apiKey);
+      setFetchedModels(models);
+      if (models.length === 0) {
+        setModelsStatus({
+          ok: false,
+          message: 'Endpoint returned 0 models.',
+        });
+      } else {
+        setModelsStatus({
+          ok: true,
+          message: `${models.length} model${models.length === 1 ? '' : 's'} loaded`,
+        });
+        if (!draft.model.trim() || draft.model === activePreset.defaultModel) {
+          setDraft((prev) => ({ ...prev, model: models[0] }));
+        }
+      }
+    } catch (err) {
+      setFetchedModels([]);
+      setModelsStatus({
+        ok: false,
+        message: err instanceof Error ? err.message : 'Failed to fetch models.',
+      });
+    } finally {
+      setFetchingModels(false);
+    }
+  };
+
+  const applyLocalReasoningPreset = () => {
+    setDraft((prev) => ({
+      ...prev,
+      reasoningEffort: 'low',
+      maxTokens: 2500,
+      temperature: 0.85,
+      minP: 0.05,
+      repeatPenalty: 1.08,
+      jsonMode: 'prompt-only',
+    }));
+  };
+
+  const resetAdvancedDefaults = () => {
+    setDraft((prev) => ({
+      ...prev,
+      reasoningEffort: 'default',
+      maxTokens: 2048,
+      temperature: 0.85,
+      minP: null,
+      topP: null,
+      repeatPenalty: null,
+      jsonMode: 'prompt-only',
+      extraBodyJson: '',
     }));
   };
 
@@ -73,6 +192,7 @@ export function SettingsModal({
   };
 
   const handleSave = () => {
+    if (extraBodyError) return;
     onSave(draft);
     onClose();
   };
@@ -161,18 +281,62 @@ export function SettingsModal({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-                  Model ID
-                </label>
-                <input
-                  type="text"
-                  value={draft.model}
-                  onChange={(e) =>
-                    setDraft((prev) => ({ ...prev, model: e.target.value }))
-                  }
-                  placeholder={activePreset.defaultModel || 'Enter model identifier'}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-400 focus:outline-none"
-                />
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-zinc-300">Model ID</label>
+                  {modelsStatus && (
+                    <span
+                      className={`text-[11px] ${
+                        modelsStatus.ok ? 'text-emerald-400' : 'text-red-400'
+                      }`}
+                    >
+                      {modelsStatus.message}
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={draft.model}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, model: e.target.value }))
+                    }
+                    placeholder={activePreset.defaultModel || 'Enter model identifier'}
+                    className="min-w-0 flex-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-400 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleFetchModels()}
+                    disabled={fetchingModels || !draft.baseUrl.trim()}
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-3 py-2 text-xs font-medium text-zinc-200 transition hover:bg-zinc-700 disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 text-emerald-400 ${
+                        fetchingModels ? 'animate-spin' : ''
+                      }`}
+                    />
+                    Fetch Models
+                  </button>
+                </div>
+
+                {fetchedModels.length > 0 && (
+                  <select
+                    aria-label="Select fetched model"
+                    value={fetchedModels.includes(draft.model) ? draft.model : ''}
+                    onChange={(e) => {
+                      if (e.target.value) {
+                        setDraft((prev) => ({ ...prev, model: e.target.value }));
+                      }
+                    }}
+                    className="mt-2 w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 font-mono text-xs text-zinc-200 focus:border-emerald-400 focus:outline-none"
+                  >
+                    <option value="">-- Choose from fetched models --</option>
+                    {fetchedModels.map((id) => (
+                      <option key={id} value={id}>
+                        {id}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div>
@@ -207,49 +371,293 @@ export function SettingsModal({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 pt-1">
-                <div>
-                  <div className="mb-1 flex justify-between text-xs">
-                    <span className="text-zinc-300">Temperature</span>
-                    <span className="font-mono text-zinc-400">
-                      {draft.temperature.toFixed(2)}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min="0"
-                    max="1.2"
-                    step="0.05"
-                    value={draft.temperature}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        temperature: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full accent-emerald-400"
-                  />
+              {draft.preset === 'ollama' && (
+                <div className="rounded-lg border border-amber-500/30 bg-amber-950/25 px-3 py-2 text-[11px] leading-relaxed text-amber-200/90">
+                  Ollama&apos;s <code>/v1</code> endpoint defaults to a 4K context window.
+                  For longer campaigns, set <code>OLLAMA_CONTEXT_LENGTH</code> or create a
+                  custom Modelfile with a higher <code>num_ctx</code> (e.g. 8192–16384).
                 </div>
-                <div>
-                  <div className="mb-1 flex justify-between text-xs">
-                    <span className="text-zinc-300">Max Tokens</span>
-                    <span className="font-mono text-zinc-400">{draft.maxTokens}</span>
+              )}
+
+              {/* Collapsible Advanced & Local Model Settings */}
+              <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950/40">
+                <button
+                  type="button"
+                  onClick={() => setAdvancedOpen((v) => !v)}
+                  className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-medium text-zinc-200 transition hover:bg-zinc-900/70"
+                  aria-expanded={advancedOpen}
+                >
+                  <span className="flex items-center gap-1.5">
+                    {advancedOpen ? (
+                      <ChevronDown className="h-3.5 w-3.5 text-zinc-400" />
+                    ) : (
+                      <ChevronRight className="h-3.5 w-3.5 text-zinc-400" />
+                    )}
+                    Advanced &amp; Local Model Settings
+                  </span>
+                  <span className="font-mono text-[10px] text-zinc-500">
+                    {draft.maxTokens} tok · temp {draft.temperature.toFixed(2)}
+                    {draft.reasoningEffort && draft.reasoningEffort !== 'default'
+                      ? ` · ${draft.reasoningEffort}`
+                      : ''}
+                  </span>
+                </button>
+
+                {advancedOpen && (
+                  <div className="space-y-4 border-t border-zinc-800 p-3.5">
+                    {/* Quick Presets Row */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={applyLocalReasoningPreset}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        Local Creative / Reasoning
+                      </button>
+                      <button
+                        type="button"
+                        onClick={resetAdvancedDefaults}
+                        className="inline-flex items-center gap-1.5 rounded-md border border-zinc-700 bg-zinc-900 px-2.5 py-1.5 text-[11px] font-medium text-zinc-300 transition hover:bg-zinc-800"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Reset Defaults
+                      </button>
+                    </div>
+
+                    {/* Reasoning Effort + Max Output Tokens */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="reasoning-effort-select"
+                          className="mb-1 block text-[11px] font-medium text-zinc-300"
+                        >
+                          Reasoning Effort
+                        </label>
+                        <select
+                          id="reasoning-effort-select"
+                          value={draft.reasoningEffort ?? 'default'}
+                          onChange={(e) =>
+                            setDraft((prev) => ({
+                              ...prev,
+                              reasoningEffort: e.target.value as ReasoningEffort,
+                            }))
+                          }
+                          className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                        >
+                          <option value="default">Default (Server Native)</option>
+                          <option value="none">None</option>
+                          <option value="low">Low</option>
+                          <option value="medium">Medium</option>
+                          <option value="high">High</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="max-tokens-input"
+                          className="mb-1 block text-[11px] font-medium text-zinc-300"
+                        >
+                          Max Output Tokens
+                        </label>
+                        <input
+                          id="max-tokens-input"
+                          type="number"
+                          min={256}
+                          max={16384}
+                          step={256}
+                          value={draft.maxTokens}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            if (Number.isFinite(val)) {
+                              setDraft((prev) => ({
+                                ...prev,
+                                maxTokens: Math.max(256, Math.min(16384, val)),
+                              }));
+                            }
+                          }}
+                          className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                        />
+                        <p className="mt-1 text-[10px] leading-snug text-zinc-500">
+                          Use 2048–4096 for reasoning models so thinking tokens don&apos;t
+                          truncate JSON.
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* JSON Mode */}
+                    <div>
+                      <label
+                        htmlFor="json-mode-select"
+                        className="mb-1 block text-[11px] font-medium text-zinc-300"
+                      >
+                        JSON Mode
+                      </label>
+                      <select
+                        id="json-mode-select"
+                        value={draft.jsonMode ?? 'prompt-only'}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            jsonMode: e.target.value as JsonMode,
+                          }))
+                        }
+                        className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                      >
+                        <option value="prompt-only">
+                          Prompt-Only (Recommended for local/reasoning)
+                        </option>
+                        <option value="json_object">Strict json_object</option>
+                      </select>
+                    </div>
+
+                    {/* Samplers Grid */}
+                    <div>
+                      <div className="mb-1.5 text-[11px] font-medium text-zinc-300">
+                        Samplers{' '}
+                        <span className="font-normal text-zinc-500">
+                          (optional fields omitted from request when blank)
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                        <div>
+                          <label
+                            htmlFor="sampler-temp"
+                            className="mb-1 block text-[10px] text-zinc-400"
+                          >
+                            Temperature
+                          </label>
+                          <input
+                            id="sampler-temp"
+                            type="number"
+                            min={0}
+                            max={2}
+                            step={0.05}
+                            value={draft.temperature}
+                            onChange={(e) => {
+                              const val = Number(e.target.value);
+                              if (Number.isFinite(val)) {
+                                setDraft((prev) => ({
+                                  ...prev,
+                                  temperature: Math.max(0, Math.min(2, val)),
+                                }));
+                              }
+                            }}
+                            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-zinc-100 focus:border-emerald-400 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="sampler-minp"
+                            className="mb-1 block text-[10px] text-zinc-400"
+                          >
+                            Min-P
+                          </label>
+                          <input
+                            id="sampler-minp"
+                            type="number"
+                            min={0}
+                            max={0.5}
+                            step={0.01}
+                            placeholder="off"
+                            value={draft.minP ?? ''}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                minP: parseOptionalNumberInput(e.target.value),
+                              }))
+                            }
+                            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-400 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="sampler-repeat"
+                            className="mb-1 block text-[10px] text-zinc-400"
+                          >
+                            Repeat Penalty
+                          </label>
+                          <input
+                            id="sampler-repeat"
+                            type="number"
+                            min={1}
+                            max={1.5}
+                            step={0.01}
+                            placeholder="off"
+                            value={draft.repeatPenalty ?? ''}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                repeatPenalty: parseOptionalNumberInput(e.target.value),
+                              }))
+                            }
+                            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-400 focus:outline-none"
+                          />
+                        </div>
+
+                        <div>
+                          <label
+                            htmlFor="sampler-topp"
+                            className="mb-1 block text-[10px] text-zinc-400"
+                          >
+                            Top-P
+                          </label>
+                          <input
+                            id="sampler-topp"
+                            type="number"
+                            min={0}
+                            max={1}
+                            step={0.01}
+                            placeholder="off"
+                            value={draft.topP ?? ''}
+                            onChange={(e) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                topP: parseOptionalNumberInput(e.target.value),
+                              }))
+                            }
+                            className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-emerald-400 focus:outline-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Extra Request Body JSON */}
+                    <div>
+                      <label
+                        htmlFor="extra-body-json"
+                        className="mb-1 block text-[11px] font-medium text-zinc-300"
+                      >
+                        Extra Request Body (JSON)
+                      </label>
+                      <textarea
+                        id="extra-body-json"
+                        rows={3}
+                        value={draft.extraBodyJson ?? ''}
+                        onChange={(e) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            extraBodyJson: e.target.value,
+                          }))
+                        }
+                        placeholder='{"dry_multiplier": 0.8}'
+                        spellCheck={false}
+                        className={`w-full rounded-lg border bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none ${
+                          extraBodyError
+                            ? 'border-red-500/70 focus:border-red-400'
+                            : 'border-zinc-700 focus:border-emerald-400'
+                        }`}
+                      />
+                      {extraBodyError && (
+                        <p className="mt-1 text-[11px] text-red-400">
+                          {extraBodyError}
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <input
-                    type="range"
-                    min="350"
-                    max="2000"
-                    step="50"
-                    value={draft.maxTokens}
-                    onChange={(e) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        maxTokens: Number(e.target.value),
-                      }))
-                    }
-                    className="w-full accent-emerald-400"
-                  />
-                </div>
+                )}
               </div>
             </div>
           )}
@@ -315,7 +723,8 @@ export function SettingsModal({
           <button
             type="button"
             onClick={handleSave}
-            className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400"
+            disabled={Boolean(extraBodyError)}
+            className="rounded-lg bg-emerald-500 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Save Settings
           </button>

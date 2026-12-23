@@ -1,21 +1,67 @@
 import type { Choice, GenreDefinition, RiskLevel, StateDelta, TurnResponse } from './types';
 
 export type ParseResult =
-  | { ok: true; data: TurnResponse }
-  | { ok: false; error: string };
+  | { ok: true; data: TurnResponse; reasoning?: string }
+  | { ok: false; error: string; reasoning?: string };
 
-function stripCodeFencesAndThinking(raw: string): string {
-  let cleaned = raw.trim();
-  // Remove reasoning blocks if a local reasoning model emits them
-  cleaned = cleaned.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+const TRUNCATED_REASONING_ERROR =
+  'Response truncated during reasoning — try increasing Max Output Tokens.';
 
-  // Extract content inside markdown fenced blocks if present
-  const fenceMatch = cleaned.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  if (fenceMatch && fenceMatch[1]) {
-    cleaned = fenceMatch[1].trim();
+export function extractAndStripReasoning(raw: string): {
+  cleaned: string;
+  reasoning?: string;
+  hadUnclosedThink: boolean;
+} {
+  let cleaned = raw;
+  const parts: string[] = [];
+  let hadUnclosedThink = false;
+
+  // Strip closed <think>, <thought>, and <reasoning> blocks first
+  cleaned = cleaned.replace(
+    /<(think|thought|reasoning)>([\s\S]*?)<\/\1>/gi,
+    (_match, _tag, inner: string) => {
+      const trimmed = inner.trim();
+      if (trimmed) parts.push(trimmed);
+      return '';
+    }
+  );
+
+  // Handle an unclosed <think>, <thought>, or <reasoning> tag (e.g. token truncation)
+  const unclosedMatch = cleaned.match(/<(think|thought|reasoning)>/i);
+  if (unclosedMatch && unclosedMatch.index !== undefined) {
+    hadUnclosedThink = true;
+    const tagIdx = unclosedMatch.index;
+    const tagEnd = tagIdx + unclosedMatch[0].length;
+    const braceIdx = cleaned.indexOf('{', tagEnd);
+
+    if (braceIdx !== -1) {
+      const reasoningPart = cleaned.slice(tagEnd, braceIdx).trim();
+      if (reasoningPart) parts.push(reasoningPart);
+      const before = cleaned.slice(0, tagIdx).trim();
+      const after = cleaned.slice(braceIdx).trim();
+      cleaned = before ? `${before} ${after}` : after;
+    } else {
+      const reasoningPart = cleaned.slice(tagEnd).trim();
+      if (reasoningPart) parts.push(reasoningPart);
+      cleaned = cleaned.slice(0, tagIdx).trim();
+    }
   }
 
-  return cleaned;
+  return {
+    cleaned: cleaned.trim(),
+    reasoning: parts.length > 0 ? parts.join('\n\n') : undefined,
+    hadUnclosedThink,
+  };
+}
+
+function stripCodeFences(text: string): string {
+  const trimmed = text.trim();
+  // Extract content inside markdown fenced blocks if present
+  const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fenceMatch && fenceMatch[1]) {
+    return fenceMatch[1].trim();
+  }
+  return trimmed;
 }
 
 function extractJsonObject(text: string): string | null {
@@ -199,10 +245,17 @@ export function parseTurnResponse(raw: string, genre: GenreDefinition): ParseRes
     return { ok: false, error: 'Model returned an empty response.' };
   }
 
-  const stripped = stripCodeFencesAndThinking(raw);
+  const { cleaned, reasoning, hadUnclosedThink } = extractAndStripReasoning(raw);
+  const stripped = stripCodeFences(cleaned);
   const candidate = extractJsonObject(stripped);
   if (!candidate) {
-    return { ok: false, error: 'No JSON object found in model response.' };
+    return {
+      ok: false,
+      error: hadUnclosedThink
+        ? TRUNCATED_REASONING_ERROR
+        : 'No JSON object found in model response.',
+      reasoning,
+    };
   }
 
   let parsed: unknown;
@@ -212,19 +265,22 @@ export function parseTurnResponse(raw: string, genre: GenreDefinition): ParseRes
     try {
       parsed = JSON.parse(repairCommonJsonIssues(candidate));
     } catch (repairErr) {
+      if (hadUnclosedThink) {
+        return { ok: false, error: TRUNCATED_REASONING_ERROR, reasoning };
+      }
       const msg = repairErr instanceof Error ? repairErr.message : 'Invalid JSON syntax';
-      return { ok: false, error: `JSON parse failed: ${msg}` };
+      return { ok: false, error: `JSON parse failed: ${msg}`, reasoning };
     }
   }
 
   if (!parsed || typeof parsed !== 'object') {
-    return { ok: false, error: 'Parsed JSON is not an object.' };
+    return { ok: false, error: 'Parsed JSON is not an object.', reasoning };
   }
 
   const obj = parsed as Record<string, unknown>;
   const narrative = typeof obj.narrative === 'string' ? obj.narrative.trim() : '';
   if (!narrative) {
-    return { ok: false, error: 'Missing or empty "narrative" field.' };
+    return { ok: false, error: 'Missing or empty "narrative" field.', reasoning };
   }
 
   return {
@@ -233,6 +289,8 @@ export function parseTurnResponse(raw: string, genre: GenreDefinition): ParseRes
       narrative,
       choices: normalizeChoices(obj.choices),
       stateDelta: normalizeStateDelta(obj.stateDelta, genre),
+      ...(reasoning ? { reasoning } : {}),
     },
+    reasoning,
   };
 }

@@ -363,6 +363,7 @@ export default function App() {
               narrative: turnResult.narrative,
               choices: turnResult.choices,
               stateDelta: turnResult.stateDelta,
+              ...(turnResult.reasoning ? { reasoning: turnResult.reasoning } : {}),
               timestamp: Date.now(),
             },
           ],

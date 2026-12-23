@@ -5,7 +5,9 @@ import type {
   CustomGenreConfig,
   GameOverTrigger,
   GameState,
+  JsonMode,
   ProviderSettings,
+  ReasoningEffort,
   RiskLevel,
   ShellPreset,
   StatDefinition,
@@ -103,15 +105,57 @@ export async function deleteCampaign(id: string): Promise<void> {
   await db.delete('campaigns', id);
 }
 
+const VALID_REASONING_EFFORTS = new Set<ReasoningEffort>([
+  'default',
+  'none',
+  'low',
+  'medium',
+  'high',
+]);
+
+const VALID_JSON_MODES = new Set<JsonMode>(['prompt-only', 'json_object']);
+
+function normalizeOptionalNumber(val: unknown): number | null {
+  return typeof val === 'number' && Number.isFinite(val) ? val : null;
+}
+
 export async function loadProviderSettings(): Promise<ProviderSettings> {
   const db = await getDb();
   const saved = (await db.get('settings', 'provider')) as
     | Partial<ProviderSettings>
     | undefined;
   if (!saved) return { ...DEFAULT_PROVIDER_SETTINGS };
-  return {
+
+  const merged = {
     ...DEFAULT_PROVIDER_SETTINGS,
     ...saved,
+  };
+
+  return {
+    ...merged,
+    temperature:
+      typeof merged.temperature === 'number' && Number.isFinite(merged.temperature)
+        ? merged.temperature
+        : DEFAULT_PROVIDER_SETTINGS.temperature,
+    maxTokens:
+      typeof merged.maxTokens === 'number' &&
+      Number.isFinite(merged.maxTokens) &&
+      merged.maxTokens > 0
+        ? merged.maxTokens
+        : DEFAULT_PROVIDER_SETTINGS.maxTokens,
+    reasoningEffort:
+      merged.reasoningEffort && VALID_REASONING_EFFORTS.has(merged.reasoningEffort)
+        ? merged.reasoningEffort
+        : 'default',
+    minP: normalizeOptionalNumber(merged.minP),
+    topP: normalizeOptionalNumber(merged.topP),
+    repeatPenalty: normalizeOptionalNumber(merged.repeatPenalty),
+    jsonMode:
+      merged.jsonMode && VALID_JSON_MODES.has(merged.jsonMode)
+        ? merged.jsonMode
+        : 'prompt-only',
+    extraBodyJson:
+      typeof merged.extraBodyJson === 'string' ? merged.extraBodyJson : '',
   };
 }
 

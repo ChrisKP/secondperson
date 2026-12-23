@@ -1,4 +1,4 @@
-import { parseTurnResponse } from './parser';
+import { extractAndStripReasoning, parseTurnResponse } from './parser';
 import {
   buildCorrectionMessages,
   buildSummaryMessages,
@@ -84,8 +84,14 @@ export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
   baseUrl: '',
   model: 'local-stub-v1',
   apiKey: '',
-  temperature: 0.75,
-  maxTokens: 900,
+  temperature: 0.85,
+  maxTokens: 2048,
+  reasoningEffort: 'default',
+  minP: null,
+  topP: null,
+  repeatPenalty: null,
+  jsonMode: 'prompt-only',
+  extraBodyJson: '',
 };
 
 export function getPresetById(id: ProviderSettings['preset']): ProviderPreset {
@@ -103,6 +109,74 @@ function normalizeEndpoint(baseUrl: string): string {
   if (!trimmed) return '';
   if (trimmed.endsWith('/chat/completions')) return trimmed;
   return `${trimmed}/chat/completions`;
+}
+
+function normalizeModelsEndpoint(baseUrl: string): string {
+  const trimmed = baseUrl.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  const withoutChat = trimmed.replace(/\/chat\/completions$/i, '');
+  if (withoutChat.endsWith('/models')) return withoutChat;
+  return `${withoutChat}/models`;
+}
+
+export async function fetchAvailableModels(
+  baseUrl: string,
+  apiKey?: string
+): Promise<string[]> {
+  const endpoint = normalizeModelsEndpoint(baseUrl);
+  if (!endpoint) {
+    throw new Error('Base URL is required to fetch models.');
+  }
+
+  const headers: Record<string, string> = {};
+  if (apiKey?.trim()) {
+    headers.Authorization = `Bearer ${apiKey.trim()}`;
+  }
+
+  let response: Response;
+  try {
+    response = await fetch(endpoint, { method: 'GET', headers });
+  } catch (err) {
+    throw new Error(
+      diagnoseFetchError(err, { ...DEFAULT_PROVIDER_SETTINGS, baseUrl })
+    );
+  }
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => '');
+    const snippet = errorText.slice(0, 220).replace(/\s+/g, ' ').trim();
+    throw new Error(
+      `HTTP ${response.status}${snippet ? `: ${snippet}` : ` ${response.statusText}`}`
+    );
+  }
+
+  const payload = (await response.json()) as unknown;
+  let items: unknown[] = [];
+  if (Array.isArray(payload)) {
+    items = payload;
+  } else if (
+    payload &&
+    typeof payload === 'object' &&
+    Array.isArray((payload as { data?: unknown }).data)
+  ) {
+    items = (payload as { data: unknown[] }).data;
+  }
+
+  const ids = new Set<string>();
+  for (const item of items) {
+    if (typeof item === 'string' && item.trim()) {
+      ids.add(item.trim());
+    } else if (
+      item &&
+      typeof item === 'object' &&
+      typeof (item as { id?: unknown }).id === 'string'
+    ) {
+      const id = (item as { id: string }).id.trim();
+      if (id) ids.add(id);
+    }
+  }
+
+  return Array.from(ids).sort((a, b) => a.localeCompare(b));
 }
 
 export function diagnoseFetchError(err: unknown, settings: ProviderSettings): string {
@@ -128,11 +202,87 @@ export function diagnoseFetchError(err: unknown, settings: ProviderSettings): st
   return msg;
 }
 
+export interface ChatCompletionOptions {
+  maxTokens?: number;
+  temperature?: number;
+  forSummary?: boolean;
+  forTest?: boolean;
+}
+
+export interface ChatCompletionResult {
+  content: string;
+  reasoning?: string;
+}
+
+export function buildChatRequestBody(
+  settings: ProviderSettings,
+  messages: ChatMessage[],
+  options?: ChatCompletionOptions
+): Record<string, unknown> {
+  const body: Record<string, unknown> = {
+    model: settings.model.trim(),
+    messages,
+    temperature: options?.temperature ?? settings.temperature ?? 0.85,
+    max_tokens: options?.maxTokens ?? settings.maxTokens ?? 2048,
+  };
+
+  if (options?.forSummary) {
+    body.temperature = 0.2;
+    body.max_tokens = 500;
+    if (settings.reasoningEffort === 'high' || settings.reasoningEffort === 'medium') {
+      body.reasoning_effort = 'low';
+    } else if (settings.reasoningEffort === 'none' || settings.reasoningEffort === 'low') {
+      body.reasoning_effort = settings.reasoningEffort;
+    }
+    return body;
+  }
+
+  if (options?.forTest) {
+    body.temperature = options.temperature ?? 0;
+    body.max_tokens = options.maxTokens ?? 64;
+    if (settings.reasoningEffort === 'none' || settings.reasoningEffort === 'low') {
+      body.reasoning_effort = settings.reasoningEffort;
+    }
+    return body;
+  }
+
+  if (settings.reasoningEffort && settings.reasoningEffort !== 'default') {
+    body.reasoning_effort = settings.reasoningEffort;
+  }
+  if (settings.minP != null && Number.isFinite(settings.minP)) {
+    body.min_p = settings.minP;
+  }
+  if (settings.topP != null && Number.isFinite(settings.topP)) {
+    body.top_p = settings.topP;
+  }
+  if (settings.repeatPenalty != null && Number.isFinite(settings.repeatPenalty)) {
+    body.repeat_penalty = settings.repeatPenalty;
+  }
+  if (settings.jsonMode === 'json_object') {
+    body.response_format = { type: 'json_object' };
+  }
+
+  if (settings.extraBodyJson?.trim()) {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(settings.extraBodyJson);
+    } catch {
+      throw new Error('Extra Request Body is not valid JSON.');
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('Extra Request Body must be a JSON object.');
+    }
+    Object.assign(body, parsed as Record<string, unknown>);
+  }
+
+  return body;
+}
+
 export async function callChatCompletion(
   settings: ProviderSettings,
   messages: ChatMessage[],
-  overrides?: { maxTokens?: number; temperature?: number }
-): Promise<string> {
+  options?: ChatCompletionOptions
+): Promise<ChatCompletionResult> {
   const endpoint = normalizeEndpoint(settings.baseUrl);
   if (!endpoint) {
     throw new Error('Base URL is required for non-Mock providers.');
@@ -148,12 +298,7 @@ export async function callChatCompletion(
     headers.Authorization = `Bearer ${settings.apiKey.trim()}`;
   }
 
-  const body = {
-    model: settings.model.trim(),
-    messages,
-    temperature: overrides?.temperature ?? settings.temperature,
-    max_tokens: overrides?.maxTokens ?? settings.maxTokens,
-  };
+  const body = buildChatRequestBody(settings, messages, options);
 
   let response: Response;
   try {
@@ -175,14 +320,38 @@ export async function callChatCompletion(
   }
 
   const data = (await response.json()) as {
-    choices?: Array<{ message?: { content?: string } }>;
+    choices?: Array<{
+      message?: {
+        content?: string | null;
+        reasoning_content?: string | null;
+        reasoning?: string | null;
+      };
+    }>;
   };
-  const content = data?.choices?.[0]?.message?.content;
-  if (typeof content !== 'string' || !content.trim()) {
-    throw new Error('Provider returned an unexpected response payload (missing message content).');
+  const message = data?.choices?.[0]?.message;
+  const content = typeof message?.content === 'string' ? message.content : '';
+  const rawReasoning =
+    typeof message?.reasoning_content === 'string' && message.reasoning_content.trim()
+      ? message.reasoning_content.trim()
+      : typeof message?.reasoning === 'string' && message.reasoning.trim()
+        ? message.reasoning.trim()
+        : undefined;
+
+  if (!content.trim()) {
+    if (options?.forTest && rawReasoning) {
+      return { content: '', reasoning: rawReasoning };
+    }
+    if (rawReasoning) {
+      throw new Error(
+        'Response truncated during reasoning — try increasing Max Output Tokens.'
+      );
+    }
+    throw new Error(
+      'Provider returned an unexpected response payload (missing message content).'
+    );
   }
 
-  return content;
+  return { content, reasoning: rawReasoning };
 }
 
 export async function testConnection(settings: ProviderSettings): Promise<{
@@ -208,7 +377,7 @@ export async function testConnection(settings: ProviderSettings): Promise<{
         { role: 'system', content: 'Respond with the single word OK.' },
         { role: 'user', content: 'Ping' },
       ],
-      { maxTokens: 16, temperature: 0 }
+      { maxTokens: 64, temperature: 0, forTest: true }
     );
     return {
       ok: true,
@@ -479,18 +648,34 @@ export async function generateTurn(
   }
 
   const messages = buildTurnMessages(genre, state, actionText, diceRoll);
-  const firstRaw = await callChatCompletion(settings, messages);
-  const firstParse = parseTurnResponse(firstRaw, genre);
+  const firstResult = await callChatCompletion(settings, messages);
+  const firstParse = parseTurnResponse(firstResult.content, genre);
   if (firstParse.ok) {
-    return firstParse.data;
+    const combinedReasoning = [firstResult.reasoning, firstParse.reasoning]
+      .filter(Boolean)
+      .join('\n\n');
+    return {
+      ...firstParse.data,
+      ...(combinedReasoning ? { reasoning: combinedReasoning } : {}),
+    };
   }
 
   // One automatic corrective retry for malformed model JSON
-  const retryMessages = buildCorrectionMessages(messages, firstRaw, firstParse.error);
-  const retryRaw = await callChatCompletion(settings, retryMessages);
-  const retryParse = parseTurnResponse(retryRaw, genre);
+  const retryMessages = buildCorrectionMessages(
+    messages,
+    firstResult.content,
+    firstParse.error
+  );
+  const retryResult = await callChatCompletion(settings, retryMessages);
+  const retryParse = parseTurnResponse(retryResult.content, genre);
   if (retryParse.ok) {
-    return retryParse.data;
+    const combinedReasoning = [retryResult.reasoning, retryParse.reasoning]
+      .filter(Boolean)
+      .join('\n\n');
+    return {
+      ...retryParse.data,
+      ...(combinedReasoning ? { reasoning: combinedReasoning } : {}),
+    };
   }
 
   throw new Error(
@@ -580,14 +765,13 @@ export async function summarizeHistory(
     activeFlags,
     genreTitle
   );
-  const raw = await callChatCompletion(settings, messages, {
-    maxTokens: 450,
-    temperature: 0.2,
+  const res = await callChatCompletion(settings, messages, {
+    forSummary: true,
   });
 
-  // Strip accidental markdown fences if a small local model wraps plain text
-  return raw
-    .replace(/^```(?:text|markdown)?\s*/i, '')
+  // Strip reasoning blocks and accidental markdown fences
+  return extractAndStripReasoning(res.content)
+    .cleaned.replace(/^```(?:text|markdown)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
 }
@@ -817,14 +1001,13 @@ Provide exactly 3 distinct stats.`,
     },
   ];
 
-  const raw = await callChatCompletion(settings, messages, {
+  const res = await callChatCompletion(settings, messages, {
     temperature: 0.7,
-    maxTokens: 1100,
+    maxTokens: Math.max(1100, settings.maxTokens || 2048),
   });
 
-  const stripped = raw
-    .replace(/<think>[\s\S]*?<\/think>/gi, '')
-    .replace(/```(?:json)?\s*/gi, '')
+  const stripped = extractAndStripReasoning(res.content)
+    .cleaned.replace(/```(?:json)?\s*/gi, '')
     .replace(/\s*```/g, '')
     .trim();
   const start = stripped.indexOf('{');

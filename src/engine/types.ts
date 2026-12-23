@@ -15,6 +15,10 @@ export type StatDisplayMode = 'bar' | 'inverted-bar' | 'currency' | 'counter';
 
 export type GameOverTrigger = 'min' | 'max' | 'none';
 
+export type ReasoningEffort = 'default' | 'none' | 'low' | 'medium' | 'high';
+
+export type JsonMode = 'prompt-only' | 'json_object';
+
 export interface DiceRoll {
   die: number;
   risk: RiskLevel;
@@ -41,6 +45,7 @@ export interface TurnResponse {
   narrative: string;
   choices: Choice[];
   stateDelta: StateDelta;
+  reasoning?: string;
 }
 
 export interface TurnEntry {
@@ -51,6 +56,7 @@ export interface TurnEntry {
   narrative: string;
   choices: Choice[];
   stateDelta?: StateDelta;
+  reasoning?: string;
   timestamp: number;
 }
 
@@ -113,6 +119,12 @@ export interface ProviderSettings {
   apiKey: string;
   temperature: number;
   maxTokens: number;
+  reasoningEffort?: ReasoningEffort;
+  minP?: number | null;
+  topP?: number | null;
+  repeatPenalty?: number | null;
+  jsonMode?: JsonMode;
+  extraBodyJson?: string;
 }
 
 export interface ChatMessage {
