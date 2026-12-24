@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { BookOpen, FolderOpen, Home, RotateCcw, Settings } from 'lucide-react';
 import { DiceRollToast } from '../components/DiceRollToast';
+import { ProviderQuickSwitcher } from '../components/ProviderQuickSwitcher';
 import type { GenreShellProps, RiskLevel, StatDefinition } from '../engine/types';
 
 function toRoman(num: number): string {
@@ -65,6 +66,8 @@ export function ManuscriptShell({
   error,
   lastRoll,
   providerLabel,
+  providerStore,
+  onSwitchPreset,
   onSubmitAction,
   onRetry,
   onOpenSettings,
@@ -123,7 +126,7 @@ export function ManuscriptShell({
       <div className="veil-vignette fixed inset-0 z-20" />
 
       {/* Restrained folio top bar */}
-      <header className="sticky top-0 z-10 border-b border-[#d6ccbc]/90 bg-[#f6f2ea]/90 backdrop-blur-sm">
+      <header className="sticky top-0 z-30 border-b border-[#d6ccbc]/90 bg-[#f6f2ea]/90 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-5 sm:px-8">
           <div className="flex items-baseline gap-3">
             <h1 className="veil-header-drift font-veil-display text-xl tracking-[0.06em] text-[#221b17]">
@@ -162,6 +165,12 @@ export function ManuscriptShell({
             </div>
 
             <div className="flex items-center gap-1.5 border-l border-[#d6ccbc] pl-4">
+              <ProviderQuickSwitcher
+                store={providerStore}
+                onSelectPreset={onSwitchPreset}
+                onOpenSettings={onOpenSettings}
+                variant="manuscript"
+              />
               <button
                 type="button"
                 onClick={onOpenSaves}

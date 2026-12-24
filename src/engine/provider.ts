@@ -12,7 +12,9 @@ import type {
   GameState,
   GenreDefinition,
   ProviderPreset,
+  ProviderPresetId,
   ProviderSettings,
+  ProviderStore,
   StateDelta,
   TurnRecord,
   TurnResponse,
@@ -79,23 +81,151 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
 ];
 
-export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = {
-  preset: 'mock',
-  baseUrl: '',
-  model: 'local-stub-v1',
-  apiKey: '',
-  temperature: 0.85,
-  maxTokens: 2048,
-  reasoningEffort: 'default',
-  minP: null,
-  topP: null,
-  repeatPenalty: null,
-  jsonMode: 'prompt-only',
-  extraBodyJson: '',
+export const DEFAULT_PRESET_PROFILES: Record<ProviderPresetId, ProviderSettings> = {
+  mock: {
+    preset: 'mock',
+    baseUrl: '',
+    model: 'local-stub-v1',
+    apiKey: '',
+    temperature: 0.85,
+    maxTokens: 2048,
+    reasoningEffort: 'default',
+    minP: null,
+    topP: null,
+    repeatPenalty: null,
+    jsonMode: 'prompt-only',
+    extraBodyJson: '',
+  },
+  lmstudio: {
+    preset: 'lmstudio',
+    baseUrl: 'http://localhost:1234/v1',
+    model: 'local-model',
+    apiKey: '',
+    temperature: 0.85,
+    maxTokens: 2500,
+    reasoningEffort: 'low',
+    minP: 0.05,
+    topP: null,
+    repeatPenalty: 1.08,
+    jsonMode: 'prompt-only',
+    extraBodyJson: '',
+  },
+  ollama: {
+    preset: 'ollama',
+    baseUrl: 'http://localhost:11434/v1',
+    model: 'llama3.1:8b',
+    apiKey: '',
+    temperature: 0.85,
+    maxTokens: 2048,
+    reasoningEffort: 'default',
+    minP: 0.05,
+    topP: null,
+    repeatPenalty: 1.08,
+    jsonMode: 'prompt-only',
+    extraBodyJson: '',
+  },
+  openrouter: {
+    preset: 'openrouter',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    model: 'meta-llama/llama-3.3-70b-instruct',
+    apiKey: '',
+    temperature: 0.85,
+    maxTokens: 2048,
+    reasoningEffort: 'default',
+    minP: null,
+    topP: null,
+    repeatPenalty: null,
+    jsonMode: 'json_object',
+    extraBodyJson: '',
+  },
+  gemini: {
+    preset: 'gemini',
+    baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
+    model: 'gemini-2.5-flash',
+    apiKey: '',
+    temperature: 0.85,
+    maxTokens: 2560,
+    reasoningEffort: 'low',
+    minP: null,
+    topP: null,
+    repeatPenalty: null,
+    jsonMode: 'json_object',
+    extraBodyJson: '',
+  },
+  custom: {
+    preset: 'custom',
+    baseUrl: 'http://localhost:8000/v1',
+    model: '',
+    apiKey: '',
+    temperature: 0.85,
+    maxTokens: 2048,
+    reasoningEffort: 'default',
+    minP: null,
+    topP: null,
+    repeatPenalty: null,
+    jsonMode: 'prompt-only',
+    extraBodyJson: '',
+  },
 };
+
+export const DEFAULT_PROVIDER_SETTINGS: ProviderSettings = DEFAULT_PRESET_PROFILES.mock;
+
+export function getDefaultProfileForPreset(presetId: ProviderPresetId): ProviderSettings {
+  return { ...DEFAULT_PRESET_PROFILES[presetId] };
+}
+
+export function createDefaultProviderStore(): ProviderStore {
+  return {
+    activePreset: 'mock',
+    profiles: {
+      mock: getDefaultProfileForPreset('mock'),
+      lmstudio: getDefaultProfileForPreset('lmstudio'),
+      ollama: getDefaultProfileForPreset('ollama'),
+      openrouter: getDefaultProfileForPreset('openrouter'),
+      gemini: getDefaultProfileForPreset('gemini'),
+      custom: getDefaultProfileForPreset('custom'),
+    },
+  };
+}
+
+export function getActiveProviderSettings(store: ProviderStore): ProviderSettings {
+  return (
+    store.profiles[store.activePreset] ??
+    getDefaultProfileForPreset(store.activePreset)
+  );
+}
 
 export function getPresetById(id: ProviderSettings['preset']): ProviderPreset {
   return PROVIDER_PRESETS.find((p) => p.id === id) ?? PROVIDER_PRESETS[0];
+}
+
+export function isPresetConfigured(profile: ProviderSettings): boolean {
+  if (profile.preset === 'mock') return false;
+  const preset = getPresetById(profile.preset);
+  if (profile.apiKey.trim()) return true;
+  const model = profile.model.trim();
+  return Boolean(model && model !== preset.defaultModel);
+}
+
+export function isPresetReadyForQuickSwitch(
+  presetId: ProviderPresetId,
+  profile: ProviderSettings,
+  activePreset: ProviderPresetId
+): boolean {
+  if (
+    presetId === 'mock' ||
+    presetId === 'lmstudio' ||
+    presetId === 'ollama' ||
+    presetId === activePreset
+  ) {
+    return true;
+  }
+  const preset = getPresetById(presetId);
+  if (preset.requiresKey) {
+    return Boolean(profile.apiKey.trim());
+  }
+  // custom endpoint
+  return Boolean(profile.baseUrl.trim() && profile.model.trim());
 }
 
 export function getProviderLabel(settings: ProviderSettings): string {

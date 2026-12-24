@@ -127,6 +127,11 @@ export interface ProviderSettings {
   extraBodyJson?: string;
 }
 
+export interface ProviderStore {
+  activePreset: ProviderPresetId;
+  profiles: Record<ProviderPresetId, ProviderSettings>;
+}
+
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -139,6 +144,8 @@ export interface GenreShellProps {
   error: string | null;
   lastRoll: DiceRoll | null;
   providerLabel: string;
+  providerStore: ProviderStore;
+  onSwitchPreset: (presetId: ProviderPresetId) => void;
   onSubmitAction: (
     actionText: string,
     risk?: RiskLevel,

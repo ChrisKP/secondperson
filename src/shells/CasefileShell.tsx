@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { DiceRollToast } from '../components/DiceRollToast';
+import { ProviderQuickSwitcher } from '../components/ProviderQuickSwitcher';
 import type { GenreShellProps, RiskLevel, StatDefinition } from '../engine/types';
 
 function riskTagClass(risk: RiskLevel): string {
@@ -36,7 +37,8 @@ export function CasefileShell({
   isLoading,
   error,
   lastRoll,
-  providerLabel,
+  providerStore,
+  onSwitchPreset,
   onSubmitAction,
   onRetry,
   onOpenSettings,
@@ -74,7 +76,7 @@ export function CasefileShell({
       className="noir-desk font-noir-body relative flex min-h-screen flex-col text-[#241c15]"
     >
       {/* Manila dossier top header */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-[#5b4634]/60 bg-[#231b15]/95 px-4 text-[#f0e5cc] shadow-md sm:px-6">
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#5b4634]/60 bg-[#231b15]/95 px-4 text-[#f0e5cc] shadow-md sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex flex-col leading-none">
             <span className="font-noir-display text-lg tracking-wider text-[#f3e7cb]">
@@ -87,9 +89,12 @@ export function CasefileShell({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="hidden rounded border border-[#735c42] px-2 py-0.5 text-[10px] uppercase tracking-wider text-[#c9b48c] lg:inline">
-            {providerLabel}
-          </span>
+          <ProviderQuickSwitcher
+            store={providerStore}
+            onSelectPreset={onSwitchPreset}
+            onOpenSettings={onOpenSettings}
+            variant="casefile"
+          />
           <button
             type="button"
             onClick={() => setDrawerOpen((v) => !v)}

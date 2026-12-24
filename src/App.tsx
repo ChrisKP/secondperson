@@ -12,8 +12,9 @@ import {
 } from './engine/dice';
 import { getTurnsToCompress } from './engine/prompt';
 import {
-  DEFAULT_PROVIDER_SETTINGS,
+  createDefaultProviderStore,
   generateTurn,
+  getActiveProviderSettings,
   getProviderLabel,
   summarizeHistory,
 } from './engine/provider';
@@ -24,10 +25,10 @@ import {
   getActiveCampaignId,
   getCampaign,
   listCampaigns,
-  loadProviderSettings,
+  loadProviderStore,
   parseImportedGenre,
   saveCampaign,
-  saveProviderSettings,
+  saveProviderStore,
   setActiveCampaignId,
   slugifyGenreTitle,
   triggerJsonDownload,
@@ -37,7 +38,8 @@ import type {
   DiceRoll,
   GameState,
   GenreDefinition,
-  ProviderSettings,
+  ProviderPresetId,
+  ProviderStore,
   RiskLevel,
 } from './engine/types';
 import { useGenres } from './genres';
@@ -61,8 +63,12 @@ export default function App() {
   const [hydrated, setHydrated] = useState(false);
   const [campaigns, setCampaigns] = useState<GameState[]>([]);
   const [activeCampaign, setActiveCampaign] = useState<GameState | null>(null);
-  const [settings, setSettings] = useState<ProviderSettings>(
-    DEFAULT_PROVIDER_SETTINGS
+  const [providerStore, setProviderStore] = useState<ProviderStore>(() =>
+    createDefaultProviderStore()
+  );
+  const settings = useMemo(
+    () => getActiveProviderSettings(providerStore),
+    [providerStore]
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [savesOpen, setSavesOpen] = useState(false);
@@ -98,13 +104,13 @@ export default function App() {
     let mounted = true;
     (async () => {
       try {
-        const [savedSettings, savedCampaigns, activeId] = await Promise.all([
-          loadProviderSettings(),
+        const [savedStore, savedCampaigns, activeId] = await Promise.all([
+          loadProviderStore(),
           listCampaigns(),
           getActiveCampaignId(),
         ]);
         if (!mounted) return;
-        setSettings(savedSettings);
+        setProviderStore(savedStore);
         setCampaigns(savedCampaigns);
         if (activeId) {
           const found = savedCampaigns.find((c) => c.id === activeId);
@@ -148,10 +154,25 @@ export default function App() {
     await refreshCampaigns();
   }, [refreshCampaigns]);
 
-  const handleSaveSettings = useCallback(async (next: ProviderSettings) => {
-    setSettings(next);
-    await saveProviderSettings(next);
+  const handleSaveProviderStore = useCallback(async (next: ProviderStore) => {
+    setProviderStore(next);
+    await saveProviderStore(next);
   }, []);
+
+  const handleSwitchPreset = useCallback(
+    async (presetId: ProviderPresetId) => {
+      setProviderStore((prev) => {
+        if (prev.activePreset === presetId) return prev;
+        const next: ProviderStore = {
+          ...prev,
+          activePreset: presetId,
+        };
+        void saveProviderStore(next);
+        return next;
+      });
+    },
+    []
+  );
 
   const handleDeleteCampaign = useCallback(
     async (id: string) => {
@@ -443,6 +464,8 @@ export default function App() {
           error={error}
           lastRoll={lastRoll}
           providerLabel={providerLabel}
+          providerStore={providerStore}
+          onSwitchPreset={(presetId) => void handleSwitchPreset(presetId)}
           onSubmitAction={handleSubmitAction}
           onRetry={handleRetry}
           onOpenSettings={() => setSettingsOpen(true)}
@@ -503,11 +526,12 @@ export default function App() {
         <TitleScreen
           genres={genres}
           campaigns={campaigns}
-          providerLabel={providerLabel}
+          providerStore={providerStore}
           isMockMode={settings.preset === 'mock'}
           highlightedGenreId={highlightedGenreId}
           onStartGenre={(g) => void handleStartGenre(g)}
           onResumeCampaign={(c) => void handleResumeCampaign(c)}
+          onSwitchPreset={(presetId) => void handleSwitchPreset(presetId)}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenSaves={() => setSavesOpen(true)}
           onCreateGenre={handleOpenCreateGenre}
@@ -531,8 +555,8 @@ export default function App() {
 
       <SettingsModal
         isOpen={settingsOpen}
-        settings={settings}
-        onSave={(next) => void handleSaveSettings(next)}
+        store={providerStore}
+        onSave={(next) => void handleSaveProviderStore(next)}
         onClose={() => setSettingsOpen(false)}
       />
 

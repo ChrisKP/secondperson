@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { DiceRollToast } from '../components/DiceRollToast';
+import { ProviderQuickSwitcher } from '../components/ProviderQuickSwitcher';
 import type { GenreShellProps, RiskLevel, StatDefinition } from '../engine/types';
 
 function riskStyle(risk: RiskLevel): string {
@@ -76,7 +77,8 @@ export function TerminalShell({
   isLoading,
   error,
   lastRoll,
-  providerLabel,
+  providerStore,
+  onSwitchPreset,
   onSubmitAction,
   onRetry,
   onOpenSettings,
@@ -118,7 +120,7 @@ export function TerminalShell({
       <div className="crt-vignette fixed inset-0 z-30" />
 
       {/* Top telemetry header */}
-      <header className="relative z-20 flex h-12 shrink-0 items-center justify-between border-b border-emerald-500/25 bg-[#07110c]/95 px-3 sm:px-5">
+      <header className="relative z-40 flex h-12 shrink-0 items-center justify-between border-b border-emerald-500/25 bg-[#07110c]/95 px-3 sm:px-5">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -140,9 +142,12 @@ export function TerminalShell({
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
-          <span className="hidden rounded border border-emerald-500/25 bg-emerald-950/40 px-2 py-0.5 text-[10px] tracking-wider text-emerald-400/90 md:inline">
-            LINK: {providerLabel.toUpperCase()}
-          </span>
+          <ProviderQuickSwitcher
+            store={providerStore}
+            onSelectPreset={onSwitchPreset}
+            onOpenSettings={onOpenSettings}
+            variant="terminal"
+          />
           <button
             type="button"
             onClick={onOpenSaves}

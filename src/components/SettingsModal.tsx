@@ -16,20 +16,23 @@ import {
 import {
   PROVIDER_PRESETS,
   fetchAvailableModels,
+  getDefaultProfileForPreset,
   getPresetById,
+  isPresetConfigured,
   testConnection,
 } from '../engine/provider';
 import type {
   JsonMode,
   ProviderPresetId,
   ProviderSettings,
+  ProviderStore,
   ReasoningEffort,
 } from '../engine/types';
 
 interface SettingsModalProps {
   isOpen: boolean;
-  settings: ProviderSettings;
-  onSave: (next: ProviderSettings) => void;
+  store: ProviderStore;
+  onSave: (next: ProviderStore) => void;
   onClose: () => void;
 }
 
@@ -56,13 +59,37 @@ function parseOptionalNumberInput(raw: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+function cloneProfiles(
+  profiles: Record<ProviderPresetId, ProviderSettings>
+): Record<ProviderPresetId, ProviderSettings> {
+  const cloned = {} as Record<ProviderPresetId, ProviderSettings>;
+  for (const preset of PROVIDER_PRESETS) {
+    const source = profiles[preset.id] ?? getDefaultProfileForPreset(preset.id);
+    cloned[preset.id] = {
+      ...getDefaultProfileForPreset(preset.id),
+      ...source,
+      preset: preset.id,
+      minP: source.minP ?? null,
+      topP: source.topP ?? null,
+      repeatPenalty: source.repeatPenalty ?? null,
+      extraBodyJson: source.extraBodyJson ?? '',
+    };
+  }
+  return cloned;
+}
+
 export function SettingsModal({
   isOpen,
-  settings,
+  store,
   onSave,
   onClose,
 }: SettingsModalProps) {
-  const [draft, setDraft] = useState<ProviderSettings>(settings);
+  const [activePresetId, setActivePresetId] = useState<ProviderPresetId>(
+    store.activePreset
+  );
+  const [profiles, setProfiles] = useState<
+    Record<ProviderPresetId, ProviderSettings>
+  >(() => cloneProfiles(store.profiles));
   const [showKey, setShowKey] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
 
@@ -83,44 +110,44 @@ export function SettingsModal({
 
   useEffect(() => {
     if (isOpen) {
-      setDraft({
-        ...settings,
-        maxTokens: settings.maxTokens ?? 2048,
-        temperature: settings.temperature ?? 0.85,
-        reasoningEffort: settings.reasoningEffort ?? 'default',
-        minP: settings.minP ?? null,
-        topP: settings.topP ?? null,
-        repeatPenalty: settings.repeatPenalty ?? null,
-        jsonMode: settings.jsonMode ?? 'prompt-only',
-        extraBodyJson: settings.extraBodyJson ?? '',
-      });
+      setActivePresetId(store.activePreset);
+      setProfiles(cloneProfiles(store.profiles));
       setTestResult(null);
       setFetchedModels([]);
       setModelsStatus(null);
       setAdvancedOpen(false);
+      setShowKey(false);
     }
-  }, [isOpen, settings]);
+  }, [isOpen, store]);
 
   if (!isOpen) return null;
 
-  const activePreset = getPresetById(draft.preset);
+  const draft = profiles[activePresetId] ?? getDefaultProfileForPreset(activePresetId);
+  const activePreset = getPresetById(activePresetId);
   const extraBodyError =
     draft.preset !== 'mock'
       ? validateExtraBodyJson(draft.extraBodyJson ?? '')
       : null;
 
+  const setDraft = (updater: (prev: ProviderSettings) => ProviderSettings) => {
+    setProfiles((prevProfiles) => {
+      const current =
+        prevProfiles[activePresetId] ?? getDefaultProfileForPreset(activePresetId);
+      const next = updater(current);
+      return {
+        ...prevProfiles,
+        [activePresetId]: { ...next, preset: activePresetId },
+      };
+    });
+  };
+
   const selectPreset = (presetId: ProviderPresetId) => {
-    const p = getPresetById(presetId);
+    if (presetId === activePresetId) return;
     setTestResult(null);
     setFetchedModels([]);
     setModelsStatus(null);
-    setDraft((prev) => ({
-      ...prev,
-      preset: presetId,
-      baseUrl: p.baseUrl,
-      model: p.defaultModel || prev.model,
-      apiKey: presetId === 'mock' ? '' : prev.apiKey,
-    }));
+    setShowKey(false);
+    setActivePresetId(presetId);
   };
 
   const handleFetchModels = async () => {
@@ -167,17 +194,8 @@ export function SettingsModal({
   };
 
   const resetAdvancedDefaults = () => {
-    setDraft((prev) => ({
-      ...prev,
-      reasoningEffort: 'default',
-      maxTokens: 2048,
-      temperature: 0.85,
-      minP: null,
-      topP: null,
-      repeatPenalty: null,
-      jsonMode: 'prompt-only',
-      extraBodyJson: '',
-    }));
+    const defaults = getDefaultProfileForPreset(activePresetId);
+    setDraft(() => defaults);
   };
 
   const handleTest = async () => {
@@ -193,7 +211,19 @@ export function SettingsModal({
 
   const handleSave = () => {
     if (extraBodyError) return;
-    onSave(draft);
+    for (const preset of PROVIDER_PRESETS) {
+      if (preset.id === 'mock') continue;
+      const err = validateExtraBodyJson(profiles[preset.id]?.extraBodyJson ?? '');
+      if (err) {
+        setActivePresetId(preset.id);
+        setAdvancedOpen(true);
+        return;
+      }
+    }
+    onSave({
+      activePreset: activePresetId,
+      profiles: cloneProfiles(profiles),
+    });
     onClose();
   };
 
@@ -234,7 +264,8 @@ export function SettingsModal({
             </label>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {PROVIDER_PRESETS.map((preset) => {
-                const selected = draft.preset === preset.id;
+                const selected = activePresetId === preset.id;
+                const configured = isPresetConfigured(profiles[preset.id]);
                 return (
                   <button
                     key={preset.id}
@@ -246,7 +277,20 @@ export function SettingsModal({
                         : 'border-zinc-800 bg-zinc-900/70 text-zinc-300 hover:border-zinc-600'
                     }`}
                   >
-                    <div className="text-xs font-medium">{preset.shortLabel}</div>
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="truncate text-xs font-medium">
+                        {preset.shortLabel}
+                      </span>
+                      {configured && (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-medium text-emerald-300"
+                          title="Has saved configuration"
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                          Configured
+                        </span>
+                      )}
+                    </div>
                     <div className="mt-0.5 text-[10px] text-zinc-400">
                       {preset.id === 'mock'
                         ? 'Offline stub'

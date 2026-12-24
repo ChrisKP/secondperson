@@ -12,16 +12,23 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import type { GameState, GenreDefinition } from '../engine/types';
+import { ProviderQuickSwitcher } from './ProviderQuickSwitcher';
+import type {
+  GameState,
+  GenreDefinition,
+  ProviderPresetId,
+  ProviderStore,
+} from '../engine/types';
 
 interface TitleScreenProps {
   genres: GenreDefinition[];
   campaigns: GameState[];
-  providerLabel: string;
+  providerStore: ProviderStore;
   isMockMode: boolean;
   highlightedGenreId: string | null;
   onStartGenre: (genre: GenreDefinition) => void;
   onResumeCampaign: (campaign: GameState) => void;
+  onSwitchPreset: (presetId: ProviderPresetId) => void;
   onOpenSettings: () => void;
   onOpenSaves: () => void;
   onCreateGenre: () => void;
@@ -35,11 +42,12 @@ interface TitleScreenProps {
 export function TitleScreen({
   genres,
   campaigns,
-  providerLabel,
+  providerStore,
   isMockMode,
   highlightedGenreId,
   onStartGenre,
   onResumeCampaign,
+  onSwitchPreset,
   onOpenSettings,
   onOpenSaves,
   onCreateGenre,
@@ -88,18 +96,21 @@ export function TitleScreen({
         </div>
 
         <div className="flex items-center gap-2">
+          <ProviderQuickSwitcher
+            store={providerStore}
+            onSelectPreset={onSwitchPreset}
+            onOpenSettings={onOpenSettings}
+            variant="title"
+          />
+
           <button
             type="button"
             onClick={onOpenSettings}
-            className="inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-900/90 px-3.5 py-1.5 text-xs text-zinc-300 transition hover:border-zinc-600 hover:text-white"
+            className="inline-flex items-center justify-center rounded-full border border-zinc-800 bg-zinc-900/90 p-1.5 text-zinc-400 transition hover:border-zinc-600 hover:text-white"
+            title="Configure Providers"
+            aria-label="Configure Providers"
           >
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                isMockMode ? 'bg-amber-400' : 'bg-emerald-400'
-              }`}
-            />
-            <span className="max-w-[160px] truncate">{providerLabel}</span>
-            <Settings className="h-3.5 w-3.5 text-zinc-500" />
+            <Settings className="h-3.5 w-3.5" />
           </button>
 
           <button

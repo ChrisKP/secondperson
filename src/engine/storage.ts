@@ -1,12 +1,18 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import { DEFAULT_PROVIDER_SETTINGS } from './provider';
+import {
+  PROVIDER_PRESETS,
+  createDefaultProviderStore,
+  getDefaultProfileForPreset,
+} from './provider';
 import type {
   Choice,
   CustomGenreConfig,
   GameOverTrigger,
   GameState,
   JsonMode,
+  ProviderPresetId,
   ProviderSettings,
+  ProviderStore,
   ReasoningEffort,
   RiskLevel,
   ShellPreset,
@@ -105,6 +111,15 @@ export async function deleteCampaign(id: string): Promise<void> {
   await db.delete('campaigns', id);
 }
 
+const VALID_PRESET_IDS = new Set<ProviderPresetId>([
+  'mock',
+  'lmstudio',
+  'ollama',
+  'openrouter',
+  'gemini',
+  'custom',
+]);
+
 const VALID_REASONING_EFFORTS = new Set<ReasoningEffort>([
   'default',
   'none',
@@ -119,49 +134,103 @@ function normalizeOptionalNumber(val: unknown): number | null {
   return typeof val === 'number' && Number.isFinite(val) ? val : null;
 }
 
-export async function loadProviderSettings(): Promise<ProviderSettings> {
-  const db = await getDb();
-  const saved = (await db.get('settings', 'provider')) as
-    | Partial<ProviderSettings>
-    | undefined;
-  if (!saved) return { ...DEFAULT_PROVIDER_SETTINGS };
-
-  const merged = {
-    ...DEFAULT_PROVIDER_SETTINGS,
-    ...saved,
-  };
+function normalizeProviderProfile(
+  presetId: ProviderPresetId,
+  raw?: Partial<ProviderSettings>
+): ProviderSettings {
+  const defaults = getDefaultProfileForPreset(presetId);
+  if (!raw || typeof raw !== 'object') {
+    return defaults;
+  }
 
   return {
-    ...merged,
+    preset: presetId,
+    baseUrl: typeof raw.baseUrl === 'string' ? raw.baseUrl : defaults.baseUrl,
+    model: typeof raw.model === 'string' ? raw.model : defaults.model,
+    apiKey: typeof raw.apiKey === 'string' ? raw.apiKey : defaults.apiKey,
     temperature:
-      typeof merged.temperature === 'number' && Number.isFinite(merged.temperature)
-        ? merged.temperature
-        : DEFAULT_PROVIDER_SETTINGS.temperature,
+      typeof raw.temperature === 'number' && Number.isFinite(raw.temperature)
+        ? raw.temperature
+        : defaults.temperature,
     maxTokens:
-      typeof merged.maxTokens === 'number' &&
-      Number.isFinite(merged.maxTokens) &&
-      merged.maxTokens > 0
-        ? merged.maxTokens
-        : DEFAULT_PROVIDER_SETTINGS.maxTokens,
+      typeof raw.maxTokens === 'number' &&
+      Number.isFinite(raw.maxTokens) &&
+      raw.maxTokens > 0
+        ? raw.maxTokens
+        : defaults.maxTokens,
     reasoningEffort:
-      merged.reasoningEffort && VALID_REASONING_EFFORTS.has(merged.reasoningEffort)
-        ? merged.reasoningEffort
-        : 'default',
-    minP: normalizeOptionalNumber(merged.minP),
-    topP: normalizeOptionalNumber(merged.topP),
-    repeatPenalty: normalizeOptionalNumber(merged.repeatPenalty),
+      raw.reasoningEffort && VALID_REASONING_EFFORTS.has(raw.reasoningEffort)
+        ? raw.reasoningEffort
+        : defaults.reasoningEffort,
+    minP:
+      raw.minP === undefined ? defaults.minP : normalizeOptionalNumber(raw.minP),
+    topP:
+      raw.topP === undefined ? defaults.topP : normalizeOptionalNumber(raw.topP),
+    repeatPenalty:
+      raw.repeatPenalty === undefined
+        ? defaults.repeatPenalty
+        : normalizeOptionalNumber(raw.repeatPenalty),
     jsonMode:
-      merged.jsonMode && VALID_JSON_MODES.has(merged.jsonMode)
-        ? merged.jsonMode
-        : 'prompt-only',
+      raw.jsonMode && VALID_JSON_MODES.has(raw.jsonMode)
+        ? raw.jsonMode
+        : defaults.jsonMode,
     extraBodyJson:
-      typeof merged.extraBodyJson === 'string' ? merged.extraBodyJson : '',
+      typeof raw.extraBodyJson === 'string'
+        ? raw.extraBodyJson
+        : defaults.extraBodyJson,
   };
 }
 
-export async function saveProviderSettings(settings: ProviderSettings): Promise<void> {
+export async function loadProviderStore(): Promise<ProviderStore> {
   const db = await getDb();
-  await db.put('settings', settings, 'provider');
+  const saved = await db.get('settings', 'provider');
+  if (!saved || typeof saved !== 'object') {
+    return createDefaultProviderStore();
+  }
+
+  const record = saved as Record<string, unknown>;
+
+  // Modern ProviderStore format
+  if (
+    record.profiles &&
+    typeof record.profiles === 'object' &&
+    !Array.isArray(record.profiles) &&
+    typeof record.activePreset === 'string' &&
+    VALID_PRESET_IDS.has(record.activePreset as ProviderPresetId)
+  ) {
+    const rawProfiles = record.profiles as Partial<
+      Record<ProviderPresetId, Partial<ProviderSettings>>
+    >;
+    const profiles = {} as Record<ProviderPresetId, ProviderSettings>;
+    for (const preset of PROVIDER_PRESETS) {
+      profiles[preset.id] = normalizeProviderProfile(
+        preset.id,
+        rawProfiles[preset.id]
+      );
+    }
+    return {
+      activePreset: record.activePreset as ProviderPresetId,
+      profiles,
+    };
+  }
+
+  // Zero-loss migration from legacy single ProviderSettings record
+  const legacy = record as Partial<ProviderSettings>;
+  const legacyPreset: ProviderPresetId =
+    legacy.preset && VALID_PRESET_IDS.has(legacy.preset)
+      ? legacy.preset
+      : 'mock';
+
+  const migrated = createDefaultProviderStore();
+  migrated.activePreset = legacyPreset;
+  migrated.profiles[legacyPreset] = normalizeProviderProfile(legacyPreset, legacy);
+  await db.put('settings', migrated, 'provider');
+  return migrated;
+}
+
+export async function saveProviderStore(store: ProviderStore): Promise<void> {
+  const db = await getDb();
+  await db.put('settings', store, 'provider');
 }
 
 export async function getActiveCampaignId(): Promise<string | null> {
