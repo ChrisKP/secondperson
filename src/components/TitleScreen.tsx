@@ -215,7 +215,7 @@ export function TitleScreen({
             </div>
           )}
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="grid gap-6 md:grid-cols-2">
             {genres.map((genre) => {
               const t = genre.previewTheme;
               const isHighlighted = genre.id === highlightedGenreId;

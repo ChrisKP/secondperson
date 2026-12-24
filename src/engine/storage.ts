@@ -400,7 +400,12 @@ export function exportGenreToJson(genre: CustomGenreConfig): string {
   );
 }
 
-const VALID_SHELLS = new Set<ShellPreset>(['terminal', 'casefile', 'manuscript']);
+const VALID_SHELLS = new Set<ShellPreset>([
+  'terminal',
+  'casefile',
+  'manuscript',
+  'tactical',
+]);
 const VALID_DISPLAY_MODES = new Set<StatDisplayMode>([
   'bar',
   'inverted-bar',
@@ -436,7 +441,7 @@ export function parseImportedGenre(
   const shellPreset = rawGenre.shellPreset as ShellPreset;
   if (!VALID_SHELLS.has(shellPreset)) {
     throw new Error(
-      'Genre has invalid "shellPreset" (expected terminal, casefile, or manuscript).'
+      'Genre has invalid "shellPreset" (expected terminal, casefile, manuscript, or tactical).'
     );
   }
 

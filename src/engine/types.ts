@@ -9,7 +9,7 @@ export type OutcomeTier =
   | 'Success'
   | 'Critical Success';
 
-export type ShellPreset = 'terminal' | 'casefile' | 'manuscript';
+export type ShellPreset = 'terminal' | 'casefile' | 'manuscript' | 'tactical';
 
 export type StatDisplayMode = 'bar' | 'inverted-bar' | 'currency' | 'counter';
 
@@ -152,6 +152,8 @@ export interface GenreShellProps {
     source?: 'choice' | 'custom'
   ) => void;
   onRetry: () => void;
+  onCancel?: () => void;
+  onDismissError?: () => void;
   onOpenSettings: () => void;
   onOpenSaves: () => void;
   onReturnTitle: () => void;

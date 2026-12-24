@@ -11,6 +11,7 @@ import type {
   ShellPreset,
 } from '../engine/types';
 import { getShellForPreset } from '../shells';
+import { blackWakeGenre } from './black-wake';
 import { deadLetterGenre } from './dead-letter';
 import { orbitalDecayGenre } from './orbital-decay';
 import { thinVeilGenre } from './thin-veil';
@@ -19,6 +20,7 @@ export const BUILTIN_GENRES: GenreDefinition[] = [
   orbitalDecayGenre,
   deadLetterGenre,
   thinVeilGenre,
+  blackWakeGenre,
 ];
 
 function buildPreviewTheme(
@@ -57,6 +59,18 @@ function buildPreviewTheme(
       fontClass: 'font-noir-display',
       badge: 'CUSTOM DOSSIER',
       sampleLine: sampleLine || 'OPEN CASE FILE',
+    };
+  }
+  if (preset === 'tactical') {
+    return {
+      bg: '#08090c',
+      fg: '#e5e7eb',
+      accent: accentColor ?? '#ef4444',
+      border: 'rgba(239, 68, 68, 0.35)',
+      muted: '#9ca3af',
+      fontClass: 'font-tactical-display',
+      badge: 'CUSTOM TACTICAL C2',
+      sampleLine: sampleLine || 'RIGGED FOR RED',
     };
   }
   return {

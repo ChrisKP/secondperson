@@ -3,7 +3,7 @@ import type { DiceRoll, OutcomeTier } from '../engine/types';
 
 interface DiceRollToastProps {
   roll: DiceRoll;
-  variant?: 'crt' | 'noir' | 'veil';
+  variant?: 'crt' | 'noir' | 'veil' | 'tactical';
   compact?: boolean;
 }
 
@@ -42,6 +42,12 @@ export function DiceRollToast({
       : isPartial
         ? 'border-[#8a611c]/60 bg-[#f7ecd2] text-[#6d4b12] font-noir-body'
         : 'border-[#2f5238]/60 bg-[#e4eee6] text-[#23412b] font-noir-body';
+  } else if (variant === 'tactical') {
+    containerClass = isBad
+      ? 'border-red-500/70 bg-red-950/60 text-red-200 font-mono-crt rounded-[2px]'
+      : isPartial
+        ? 'border-amber-500/60 bg-amber-950/45 text-amber-200 font-mono-crt rounded-[2px]'
+        : 'border-emerald-500/50 bg-[#0d1412] text-emerald-300 font-mono-crt rounded-[2px]';
   } else {
     containerClass = isBad
       ? 'border-[#7a2f32]/50 bg-[#efe0df]/90 text-[#682124] font-veil-serif'

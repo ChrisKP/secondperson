@@ -337,6 +337,7 @@ export interface ChatCompletionOptions {
   temperature?: number;
   forSummary?: boolean;
   forTest?: boolean;
+  signal?: AbortSignal;
 }
 
 export interface ChatCompletionResult {
@@ -436,8 +437,12 @@ export async function callChatCompletion(
       method: 'POST',
       headers,
       body: JSON.stringify(body),
+      signal: options?.signal,
     });
   } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
     throw new Error(diagnoseFetchError(err, settings));
   }
 
@@ -723,6 +728,75 @@ function generateMockTurn(
     };
   }
 
+  if (genre.id === 'black-wake') {
+    const scenes = [
+      {
+        lead: `In red-lit Control, you execute "${actionText}". The trim pump cycles once beneath your deck plates while the towed array drinks in forty fathoms of cold Atlantic shear.`,
+        good: `The contact separates cleanly out of the ambient shipping lane. On the waterfall display, a seven-blade skew signature locks at forty-one hertz—definitely SIERRA-1, running slow and heavy over the transatlantic cable bed.`,
+        partial: `You hold the track across the eddy, though the turbine screws to the north shift course slightly—an ASW frigate turning to listen. Your fire-control solution remains coarse, and the margin beneath the thermocline is thinning.`,
+        bad: `A momentary cavitating surge from the screw rings off the thermal layer. Seconds later, an active high-frequency sonar ping cracks against Halcyon's sail—flat, metallic, and unmistakably aimed down your throat.`,
+        choices: [
+          { id: 'a', label: 'Slip deeper below the layer and rig for ultra-quiet', risk: 'low' as const },
+          { id: 'b', label: 'Classify the northbound surface screws on ESM/passive', risk: 'medium' as const },
+          { id: 'c', label: 'Close within 1,500 yards to record SIERRA-1 shaft harmonics', risk: 'high' as const },
+        ],
+        item: 'Verified Blade-Rate Tape',
+        flag: 'sierra_1_classified',
+      },
+      {
+        lead: `You commit to "${actionText}". The watchstanders barely whisper as the bathythermograph trace bends across the plot table.`,
+        good: `Your crew executes without a single dropped wrench. An updated fleet burst confirms no weapons release authorization—only a standing order to maintain continuous track and verify whether SIERRA-1 deploys a seabed package.`,
+        partial: `You copy half the traffic before a maritime patrol aircraft radar sweeps the horizon. The Executive Officer orders the mast lowered two seconds early; you have the theater code, but your position confidence just narrowed.`,
+        bad: `A hydraulic relief valve coughs loudly in the torpedo room during the maneuver. Control goes dead silent as the sonar chief taps his headset: SIERRA-1 just went dead slow and turned his bow directly toward bearing 115.`,
+        choices: [
+          { id: 'a', label: 'Hold depth and let the cold eddy mask your thermal wake', risk: 'low' as const },
+          { id: 'b', label: 'Draft an EYES ONLY flash SITREP for delayed ELF burst', risk: 'medium' as const },
+          { id: 'c', label: 'Open outer door on Tube 1 as a silent deterrence check', risk: 'high' as const },
+        ],
+        item: 'Decoded Fleet Tasking Sheet',
+        flag: 'giuk_patrol_confirmed',
+      },
+      {
+        lead: `You order "${actionText}". Stale coffee trembles in the fire-control cup holder as the hull answers the rudder in slow, heavy degrees.`,
+        good: `The acoustic geometry tilts in Halcyon's favor. Through the passive narrowband, you catch a clean decoupling clunk near the seabed trunk—proof enough to log under the ROE binder without breaking EMCON.`,
+        partial: `The decoy wash buys you breathing room, though engineering logs a slight rise in port main bearing temperature. You stay unpinged for now, but your acoustic cushion is shrinking.`,
+        bad: `The aggressive turn pushes Halcyon momentarily across the layer into the surface duct. Across the hydrophones, a distant active sonar shifts from search mode to a tight, repeating track.`,
+        choices: [
+          { id: 'a', label: 'Drop to bare steerageway and isolate noisy auxiliaries', risk: 'low' as const },
+          { id: 'b', label: 'Shift the plot to track the fiber-optic trunk anomaly', risk: 'medium' as const },
+          { id: 'c', label: 'Break EMCON to warn COMSUBLANT immediately', risk: 'high' as const },
+        ],
+        item: 'Seabed Anomaly Bathy-Plot',
+        flag: 'cable_trunk_contact',
+      },
+    ];
+    const scene = scenes[seed % scenes.length];
+    const outcomeParagraph =
+      isFailure ? scene.bad : isPartial ? scene.partial : scene.good;
+    const closing = isCrit
+      ? 'Better yet, the ocean cooperates—your sonar chief logs a textbook bearing rate with zero counter-detection.'
+      : 'At four hundred feet, the North Atlantic gives nothing back easily. Every knot you add is a confession.';
+
+    const delta: StateDelta = {
+      stats: isFailure
+        ? { stealth: -16, readiness: -10, escalation: 18 }
+        : isPartial
+          ? { stealth: -8, readiness: -4, escalation: 9 }
+          : isCrit
+            ? { stealth: 6, readiness: 4, escalation: -6 }
+            : { stealth: -3, readiness: -2, escalation: 4 },
+      addItems: !isFailure && !state.inventory.includes(scene.item) ? [scene.item] : [],
+      removeItems: [],
+      setFlags: { [scene.flag]: !isFailure },
+    };
+
+    return {
+      narrative: `${scene.lead}\n\n${outcomeParagraph}\n\n${closing}`,
+      choices: scene.choices,
+      stateDelta: delta,
+    };
+  }
+
   // Dynamic mock response for any custom or forked genre
   const dynamicStats: Record<string, number> = {};
   for (const s of genre.initialStats) {
@@ -769,16 +843,34 @@ export async function generateTurn(
   genre: GenreDefinition,
   state: GameState,
   actionText: string,
-  diceRoll: DiceRoll
+  diceRoll: DiceRoll,
+  signal?: AbortSignal
 ): Promise<TurnResponse> {
   if (settings.preset === 'mock') {
     // Brief pause so loading states and dice toast read cleanly
-    await new Promise((r) => setTimeout(r, 420));
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, 420);
+      if (signal) {
+        if (signal.aborted) {
+          clearTimeout(timer);
+          reject(new DOMException('Request cancelled.', 'AbortError'));
+          return;
+        }
+        signal.addEventListener(
+          'abort',
+          () => {
+            clearTimeout(timer);
+            reject(new DOMException('Request cancelled.', 'AbortError'));
+          },
+          { once: true }
+        );
+      }
+    });
     return generateMockTurn(genre, state, actionText, diceRoll);
   }
 
   const messages = buildTurnMessages(genre, state, actionText, diceRoll);
-  const firstResult = await callChatCompletion(settings, messages);
+  const firstResult = await callChatCompletion(settings, messages, { signal });
   const firstParse = parseTurnResponse(firstResult.content, genre);
   if (firstParse.ok) {
     const combinedReasoning = [firstResult.reasoning, firstParse.reasoning]
@@ -796,7 +888,7 @@ export async function generateTurn(
     firstResult.content,
     firstParse.error
   );
-  const retryResult = await callChatCompletion(settings, retryMessages);
+  const retryResult = await callChatCompletion(settings, retryMessages, { signal });
   const retryParse = parseTurnResponse(retryResult.content, genre);
   if (retryParse.ok) {
     const combinedReasoning = [retryResult.reasoning, retryParse.reasoning]
@@ -848,7 +940,9 @@ function buildMockStoryLedger(
       ? 'MV Kestrel — forward salvage corridor'
       : genreTitle === 'Dead Letter'
         ? 'Rain-slicked harbor district (1947)'
-        : 'Alder Reach pumping house';
+        : genreTitle === 'Black Wake'
+          ? 'USS Halcyon (SSN-792) — GIUK Gap, 140nm SW of Keflavik'
+          : 'Alder Reach pumping house';
 
   return [
     'CURRENT LOCATION:',
@@ -926,8 +1020,8 @@ function buildMockDraftGenre(premise: string): CustomGenreConfig {
       tagline: 'Four hundred meters under the Barents ice, silence is armor.',
       description:
         'Command a damaged diesel-electric listening boat running silent beneath a hostile surface fleet.',
-      shellPreset: 'terminal',
-      accentColor: '#38bdf8',
+      shellPreset: 'tactical',
+      accentColor: '#ef4444',
       isCustom: true,
       initialStats: [
         {
@@ -1097,7 +1191,7 @@ Given a user premise, respond with ONLY a single valid JSON object (no markdown 
   "subtitle": "Subgenre label",
   "tagline": "One-sentence hook",
   "description": "One-sentence description of the experience",
-  "shellPreset": "terminal | casefile | manuscript",
+  "shellPreset": "terminal | casefile | manuscript | tactical",
   "accentColor": "#hexcolor",
   "initialStats": [
     {

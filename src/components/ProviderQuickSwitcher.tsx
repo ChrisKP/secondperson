@@ -8,7 +8,7 @@ import {
 } from '../engine/provider';
 import type { ProviderPresetId, ProviderStore } from '../engine/types';
 
-export type QuickSwitcherVariant = 'title' | 'terminal' | 'casefile' | 'manuscript';
+export type QuickSwitcherVariant = 'title' | 'terminal' | 'casefile' | 'manuscript' | 'tactical';
 
 interface ProviderQuickSwitcherProps {
   store: ProviderStore;
@@ -88,6 +88,20 @@ const VARIANT_STYLES: Record<
     liveDot: 'bg-emerald-600',
     check: 'text-[#6b2a2a]',
     chevron: 'text-[#847566]',
+  },
+  tactical: {
+    trigger:
+      'inline-flex items-center gap-1.5 rounded-[2px] border border-red-500/30 bg-[#0e1015] px-2.5 py-1 text-[10px] font-mono-crt uppercase tracking-wider text-zinc-200 transition hover:border-red-400/65 hover:bg-red-950/35 hover:text-white',
+    menu: 'border-red-500/35 bg-[#0b0d12] text-zinc-100 shadow-[0_14px_34px_rgba(0,0,0,0.8)]',
+    item: 'text-zinc-200 hover:bg-red-500/15',
+    itemActive: 'bg-red-500/20 text-white',
+    subtext: 'text-zinc-400',
+    divider: 'border-red-500/25',
+    configureBtn: 'text-red-300 hover:bg-red-500/15 hover:text-white',
+    mockDot: 'bg-amber-400',
+    liveDot: 'bg-red-400 shadow-[0_0_6px_rgba(239,68,68,0.75)]',
+    check: 'text-red-400',
+    chevron: 'text-zinc-500',
   },
 };
 

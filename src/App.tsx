@@ -85,6 +85,7 @@ export default function App() {
   const pendingActionRef = useRef<PendingAction | null>(null);
   const activeCampaignRef = useRef<GameState | null>(null);
   const inFlightSummaryRef = useRef<Promise<void> | null>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const existingGenreIds = useMemo(
     () => new Set(genres.map((g) => g.id)),
@@ -335,6 +336,10 @@ export default function App() {
       setLastRoll(pending.diceRoll);
       pendingActionRef.current = pending;
 
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
       let stateForTurn = currentState;
 
       try {
@@ -356,8 +361,11 @@ export default function App() {
           genre,
           stateForTurn,
           pending.actionText,
-          pending.diceRoll
+          pending.diceRoll,
+          controller.signal
         );
+
+        if (controller.signal.aborted) return;
 
         const nextTurnNumber = stateForTurn.turn + 1;
         const deltaApplied = applyStateDelta(
@@ -399,12 +407,18 @@ export default function App() {
 
         void runBackgroundSummary(updatedState, genre, 'auto');
       } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
         const msg =
           err instanceof Error
             ? err.message
             : 'Unexpected error while generating the next turn.';
         setError(msg);
       } finally {
+        if (abortControllerRef.current === controller) {
+          abortControllerRef.current = null;
+        }
         setIsLoading(false);
       }
     },
@@ -441,6 +455,16 @@ export default function App() {
     void executeAction(activeCampaign, genre, pendingActionRef.current);
   }, [activeCampaign, executeAction, getGenreById, isLoading]);
 
+  const handleCancelAction = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsLoading(false);
+  }, []);
+
+  const handleDismissError = useCallback(() => {
+    setError(null);
+  }, []);
+
   if (!hydrated || !genresLoaded) {
     return (
       <div className="font-ui flex min-h-screen items-center justify-center bg-[#101214] text-xs uppercase tracking-[0.22em] text-zinc-500">
@@ -468,6 +492,8 @@ export default function App() {
           onSwitchPreset={(presetId) => void handleSwitchPreset(presetId)}
           onSubmitAction={handleSubmitAction}
           onRetry={handleRetry}
+          onCancel={handleCancelAction}
+          onDismissError={handleDismissError}
           onOpenSettings={() => setSettingsOpen(true)}
           onOpenSaves={() => setSavesOpen(true)}
           onReturnTitle={handleReturnTitle}

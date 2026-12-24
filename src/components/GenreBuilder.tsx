@@ -31,6 +31,7 @@ interface GenreBuilderProps {
 
 const ACCENT_SWATCHES = [
   { label: 'Phosphor Amber', value: '#fbbf24' },
+  { label: 'Tactical Red', value: '#ef4444' },
   { label: 'Signal Cyan', value: '#38bdf8' },
   { label: 'Crimson Stamp', value: '#8b261d' },
   { label: 'Bruised Plum', value: '#6b2a2a' },
@@ -69,6 +70,14 @@ const SHELL_OPTIONS: Array<{
     bg: '#f6f2ea',
     fg: '#1f1a17',
     font: 'font-veil-display',
+  },
+  {
+    id: 'tactical',
+    label: 'Tactical C2',
+    desc: 'Red-light C2, sonar header, NATO stamps',
+    bg: '#08090c',
+    fg: '#e5e7eb',
+    font: 'font-tactical-display',
   },
 ];
 
@@ -499,7 +508,7 @@ export function GenreBuilder({
             </h3>
             <div className="grid gap-3 md:grid-cols-[1fr_240px]">
               <div className="space-y-3">
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {SHELL_OPTIONS.map((opt) => {
                     const selected = draft.shellPreset === opt.id;
                     return (
