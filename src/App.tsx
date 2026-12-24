@@ -19,6 +19,12 @@ import {
   summarizeHistory,
 } from './engine/provider';
 import {
+  playSfx,
+  startAmbient,
+  stopAmbient,
+  updateAmbientIntensity,
+} from './engine/sound';
+import {
   deleteCampaign,
   exportCampaignToJson,
   exportGenreToJson,
@@ -41,8 +47,39 @@ import type {
   ProviderPresetId,
   ProviderStore,
   RiskLevel,
+  StatDefinition,
 } from './engine/types';
 import { useGenres } from './genres';
+
+function isStatAtCritical(stat: StatDefinition, value: number): boolean {
+  if (stat.criticalThreshold === undefined) return false;
+  return stat.displayMode === 'inverted-bar'
+    ? value >= stat.criticalThreshold
+    : value <= stat.criticalThreshold;
+}
+
+function computeAmbientIntensity(
+  campaign: GameState,
+  genre: GenreDefinition
+): number {
+  if (campaign.isGameOver) return 2;
+
+  let hasTense = false;
+  for (const stat of genre.initialStats) {
+    const val = campaign.stats[stat.key] ?? stat.initial;
+    if (isStatAtCritical(stat, val)) return 2;
+
+    const span = Math.max(1, stat.max - stat.min);
+    const pct = ((val - stat.min) / span) * 100;
+
+    if (stat.triggersGlitch && pct < 30) return 2;
+    if (stat.triggersGlitch && pct < 60) hasTense = true;
+    if (stat.displayMode === 'bar' && pct < 50) hasTense = true;
+    if (stat.displayMode === 'inverted-bar' && pct >= 50) hasTense = true;
+  }
+
+  return hasTense ? 1 : 0;
+}
 
 interface PendingAction {
   actionText: string;
@@ -399,6 +436,22 @@ export default function App() {
           updatedAt: Date.now(),
         };
 
+        playSfx(genre.shellPreset, 'turn');
+        const enteredCritical =
+          (!stateForTurn.isGameOver && updatedState.isGameOver) ||
+          genre.initialStats.some((stat) => {
+            const prevVal = stateForTurn.stats[stat.key] ?? stat.initial;
+            const nextVal = updatedState.stats[stat.key] ?? stat.initial;
+            return (
+              !isStatAtCritical(stat, prevVal) && isStatAtCritical(stat, nextVal)
+            );
+          });
+        if (enteredCritical) {
+          window.setTimeout(() => {
+            playSfx(genre.shellPreset, 'critical');
+          }, 190);
+        }
+
         activeCampaignRef.current = updatedState;
         setActiveCampaign(updatedState);
         pendingActionRef.current = null;
@@ -438,6 +491,11 @@ export default function App() {
       const resolvedRisk = risk ?? inferCustomActionRisk(actionText);
       const diceRoll = rollD20(resolvedRisk, source === 'custom');
 
+      playSfx(genre.shellPreset, 'select');
+      window.setTimeout(() => {
+        playSfx(genre.shellPreset, 'dice', { outcomeTier: diceRoll.tier });
+      }, 140);
+
       void executeAction(activeCampaign, genre, {
         actionText,
         risk: resolvedRisk,
@@ -465,6 +523,36 @@ export default function App() {
     setError(null);
   }, []);
 
+  const activeGenre = activeCampaign
+    ? getGenreById(activeCampaign.genreId)
+    : undefined;
+  const providerLabel = getProviderLabel(settings);
+
+  const activeShellPreset = activeGenre?.shellPreset ?? null;
+  const activeAmbientIntensity =
+    activeCampaign && activeGenre
+      ? computeAmbientIntensity(activeCampaign, activeGenre)
+      : 0;
+
+  useEffect(() => {
+    if (!activeShellPreset) {
+      stopAmbient();
+      return;
+    }
+    startAmbient(activeShellPreset, activeAmbientIntensity);
+  }, [activeShellPreset]);
+
+  useEffect(() => {
+    if (!activeShellPreset) return;
+    updateAmbientIntensity(activeAmbientIntensity);
+  }, [activeShellPreset, activeAmbientIntensity]);
+
+  useEffect(() => {
+    return () => {
+      stopAmbient();
+    };
+  }, []);
+
   if (!hydrated || !genresLoaded) {
     return (
       <div className="font-ui flex min-h-screen items-center justify-center bg-[#101214] text-xs uppercase tracking-[0.22em] text-zinc-500">
@@ -472,11 +560,6 @@ export default function App() {
       </div>
     );
   }
-
-  const activeGenre = activeCampaign
-    ? getGenreById(activeCampaign.genreId)
-    : undefined;
-  const providerLabel = getProviderLabel(settings);
 
   return (
     <>

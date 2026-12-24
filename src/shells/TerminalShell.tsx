@@ -12,6 +12,7 @@ import {
   Terminal,
   X,
 } from 'lucide-react';
+import { AudioControl } from '../components/AudioControl';
 import { DiceRollToast } from '../components/DiceRollToast';
 import { ProviderQuickSwitcher } from '../components/ProviderQuickSwitcher';
 import type { GenreShellProps, RiskLevel, StatDefinition } from '../engine/types';
@@ -148,6 +149,7 @@ export function TerminalShell({
             onOpenSettings={onOpenSettings}
             variant="terminal"
           />
+          <AudioControl shell={genre.shellPreset} variant="terminal" />
           <button
             type="button"
             onClick={onOpenSaves}

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { BookOpen, FolderOpen, Home, RotateCcw, Settings } from 'lucide-react';
+import { AudioControl } from '../components/AudioControl';
 import { DiceRollToast } from '../components/DiceRollToast';
 import { ProviderQuickSwitcher } from '../components/ProviderQuickSwitcher';
 import type { GenreShellProps, RiskLevel, StatDefinition } from '../engine/types';
@@ -171,6 +172,7 @@ export function ManuscriptShell({
                 onOpenSettings={onOpenSettings}
                 variant="manuscript"
               />
+              <AudioControl shell={genre.shellPreset} variant="manuscript" />
               <button
                 type="button"
                 onClick={onOpenSaves}

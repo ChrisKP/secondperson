@@ -12,6 +12,7 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
+import { AudioControl } from '../components/AudioControl';
 import { DiceRollToast } from '../components/DiceRollToast';
 import { ProviderQuickSwitcher } from '../components/ProviderQuickSwitcher';
 import type { GenreShellProps, RiskLevel, StatDefinition } from '../engine/types';
@@ -201,6 +202,7 @@ export function TacticalShell({
               onOpenSettings={onOpenSettings}
               variant="tactical"
             />
+            <AudioControl shell={genre.shellPreset} variant="tactical" />
             <button
               type="button"
               onClick={onOpenSaves}

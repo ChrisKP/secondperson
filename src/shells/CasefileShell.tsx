@@ -9,6 +9,7 @@ import {
   Settings,
   X,
 } from 'lucide-react';
+import { AudioControl } from '../components/AudioControl';
 import { DiceRollToast } from '../components/DiceRollToast';
 import { ProviderQuickSwitcher } from '../components/ProviderQuickSwitcher';
 import type { GenreShellProps, RiskLevel, StatDefinition } from '../engine/types';
@@ -95,6 +96,7 @@ export function CasefileShell({
             onOpenSettings={onOpenSettings}
             variant="casefile"
           />
+          <AudioControl shell={genre.shellPreset} variant="casefile" />
           <button
             type="button"
             onClick={() => setDrawerOpen((v) => !v)}
