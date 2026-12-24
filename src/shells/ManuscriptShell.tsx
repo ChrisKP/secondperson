@@ -77,7 +77,7 @@ export function ManuscriptShell({
   onNewCampaign,
 }: GenreShellProps) {
   const [customInput, setCustomInput] = useState('');
-  const endRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLElement>(null);
 
   const latestTurn = gameState.history[gameState.history.length - 1];
   const isRunEnded = Boolean(gameState.isGameOver || latestTurn?.choices?.length === 0);
@@ -107,8 +107,10 @@ export function ManuscriptShell({
   } as CSSProperties;
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [gameState.history.length, isLoading]);
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [gameState.history.length, isLoading, error]);
 
   const handleCustomSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -121,13 +123,13 @@ export function ManuscriptShell({
   return (
     <div
       style={accentStyle}
-      className={`veil-paper font-veil-serif relative flex min-h-screen flex-col ${lucidityClass}`}
+      className={`veil-paper font-veil-serif relative flex h-dvh flex-col overflow-hidden overscroll-y-none ${lucidityClass}`}
     >
       {/* Progressive vignette overlay controlled by CSS classes */}
       <div className="veil-vignette fixed inset-0 z-20" />
 
       {/* Restrained folio top bar */}
-      <header className="sticky top-0 z-30 border-b border-[#d6ccbc]/90 bg-[#f6f2ea]/90 backdrop-blur-sm">
+      <header className="relative z-30 shrink-0 border-b border-[#d6ccbc]/90 bg-[#f6f2ea]/95 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-5 sm:px-8">
           <div className="flex items-baseline gap-3">
             <h1 className="veil-header-drift font-veil-display text-xl tracking-[0.06em] text-[#221b17]">
@@ -228,9 +230,13 @@ export function ManuscriptShell({
       </header>
 
       {/* Main generous literary reading layout */}
-      <div className="relative z-10 mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 gap-10 px-5 py-10 sm:px-8 lg:grid-cols-[1fr_220px]">
+      <div className="relative z-10 mx-auto flex min-h-0 w-full max-w-5xl flex-1 overflow-hidden px-5 sm:px-8 lg:gap-10">
         {/* Manuscript column */}
-        <main className="mx-auto w-full max-w-2xl space-y-12">
+        <main
+          ref={scrollRef}
+          className="scroll-manuscript min-h-0 flex-1 overflow-y-auto overscroll-y-contain py-8 sm:py-10"
+        >
+          <div className="mx-auto w-full max-w-2xl space-y-12">
           {showMarginalia && (
             <div
               className="text-center text-[11px] uppercase tracking-[0.22em]"
@@ -419,11 +425,11 @@ export function ManuscriptShell({
             </section>
           )}
 
-          <div ref={endRef} />
+          </div>
         </main>
 
         {/* Quiet marginalia & possessions rail */}
-        <aside className="hidden space-y-8 border-l border-[#dfd5c5] pl-6 pt-2 lg:block">
+        <aside className="scroll-manuscript hidden h-full w-[220px] shrink-0 space-y-8 overflow-y-auto overscroll-y-contain border-l border-[#dfd5c5] py-10 pl-6 lg:block">
           <div>
             <div className="mb-3 flex items-center gap-1.5 text-[10px] uppercase tracking-[0.22em] text-[#7a6c5e]">
               <BookOpen className="h-3.5 w-3.5" />

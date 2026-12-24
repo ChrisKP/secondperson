@@ -48,8 +48,10 @@ export function CasefileShell({
   onNewCampaign,
 }: GenreShellProps) {
   const [customInput, setCustomInput] = useState('');
-  const [drawerOpen, setDrawerOpen] = useState(true);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const [drawerOpen, setDrawerOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 1024 : true
+  );
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const latestTurn = gameState.history[gameState.history.length - 1];
   const isRunEnded = Boolean(gameState.isGameOver || latestTurn?.choices?.length === 0);
@@ -60,8 +62,10 @@ export function CasefileShell({
   } as CSSProperties;
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [gameState.history.length, isLoading]);
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [gameState.history.length, isLoading, error]);
 
   const handleCustomSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -74,10 +78,10 @@ export function CasefileShell({
   return (
     <div
       style={accentStyle}
-      className="noir-desk font-noir-body relative flex min-h-screen flex-col text-[#241c15]"
+      className="noir-desk font-noir-body relative flex h-dvh flex-col overflow-hidden overscroll-y-none text-[#241c15]"
     >
       {/* Manila dossier top header */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[#5b4634]/60 bg-[#231b15]/95 px-4 text-[#f0e5cc] shadow-md sm:px-6">
+      <header className="relative z-40 flex h-14 shrink-0 items-center justify-between border-b border-[#5b4634]/60 bg-[#231b15]/95 px-4 text-[#f0e5cc] shadow-md sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex flex-col leading-none">
             <span className="font-noir-display text-lg tracking-wider text-[#f3e7cb]">
@@ -137,11 +141,11 @@ export function CasefileShell({
         </div>
       </header>
 
-      <div className="mx-auto flex w-full max-w-6xl flex-1 gap-5 px-3 py-5 sm:px-6">
+      <div className="relative mx-auto flex min-h-0 w-full max-w-6xl flex-1 gap-5 overflow-hidden px-3 py-4 sm:px-6 sm:py-5">
         {/* Main typewriter manuscript sheet */}
-        <main className="noir-paper flex min-w-0 flex-1 flex-col rounded-sm border border-[#b7a178] shadow-[0_14px_40px_rgba(0,0,0,0.45)]">
+        <main className="noir-paper flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-sm border border-[#b7a178] shadow-[0_14px_40px_rgba(0,0,0,0.45)]">
           {/* Index card stat strip */}
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-dashed border-[#a68f68] bg-[#e9dcc0]/70 px-5 py-3.5 sm:px-7">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-dashed border-[#a68f68] bg-[#e9dcc0]/70 px-5 py-3.5 sm:px-7">
             <div className="flex flex-wrap items-center gap-5 sm:gap-7">
               {genre.initialStats.map((stat) => {
                 const val = gameState.stats[stat.key] ?? stat.initial;
@@ -227,7 +231,10 @@ export function CasefileShell({
           </div>
 
           {/* Case narrative entries */}
-          <div className="flex-1 space-y-6 px-5 py-6 sm:px-9">
+          <div
+            ref={scrollRef}
+            className="scroll-casefile min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-y-contain px-5 py-6 sm:px-9"
+          >
             {gameState.history.map((entry) => {
               const statChanges = entry.stateDelta?.stats
                 ? Object.entries(entry.stateDelta.stats).filter(([, v]) => v !== 0)
@@ -345,11 +352,10 @@ export function CasefileShell({
               </div>
             )}
 
-            <div ref={bottomRef} />
           </div>
 
           {/* Choice slips & typewriter action input */}
-          <div className="border-t-2 border-[#b7a178] bg-[#e9dcc0]/80 px-5 py-5 sm:px-9">
+          <div className="shrink-0 border-t-2 border-[#b7a178] bg-[#e9dcc0]/80 px-5 py-5 sm:px-9">
             {!isRunEnded && latestTurn?.choices && latestTurn.choices.length > 0 && (
               <div className="mb-4 space-y-2">
                 <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#6a543c]">
@@ -411,7 +417,12 @@ export function CasefileShell({
 
         {/* Pinned Case Notes & Evidence Drawer */}
         {drawerOpen && (
-          <aside className="noir-index-card h-fit w-full shrink-0 rounded-sm border border-[#a9926b] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.4)] lg:sticky lg:top-20 lg:w-72">
+          <>
+            <div
+              className="fixed inset-0 z-30 bg-black/60 lg:hidden"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <aside className="noir-index-card scroll-casefile fixed inset-y-14 right-0 z-40 h-[calc(100dvh-3.5rem)] w-80 max-w-[85vw] shrink-0 overflow-y-auto overscroll-y-contain rounded-sm border border-[#a9926b] p-4 shadow-[0_12px_30px_rgba(0,0,0,0.4)] lg:static lg:z-auto lg:h-full lg:w-72">
             <div className="mb-3 flex items-center justify-between border-b border-[#b7a178] pb-2">
               <div className="flex items-center gap-2">
                 <Pin className="h-4 w-4" style={{ color: 'var(--genre-accent)' }} />
@@ -483,7 +494,8 @@ export function CasefileShell({
                 </p>
               </div>
             )}
-          </aside>
+            </aside>
+          </>
         )}
       </div>
     </div>

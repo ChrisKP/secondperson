@@ -89,7 +89,7 @@ export function TerminalShell({
 }: GenreShellProps) {
   const [customInput, setCustomInput] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const logEndRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const latestTurn = gameState.history[gameState.history.length - 1];
   const isRunEnded = Boolean(gameState.isGameOver || latestTurn?.choices?.length === 0);
@@ -100,8 +100,10 @@ export function TerminalShell({
   } as CSSProperties;
 
   useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [gameState.history.length, isLoading]);
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [gameState.history.length, isLoading, error]);
 
   const handleCustomSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -114,7 +116,7 @@ export function TerminalShell({
   return (
     <div
       style={accentStyle}
-      className="font-mono-crt crt-screen-subtle relative flex min-h-screen flex-col bg-[#050b08] text-emerald-200 selection:bg-emerald-500/30 selection:text-emerald-100"
+      className="font-mono-crt crt-screen-subtle relative flex h-dvh flex-col overflow-hidden overscroll-y-none bg-[#050b08] text-emerald-200 selection:bg-emerald-500/30 selection:text-emerald-100"
     >
       {/* CRT overlays */}
       <div className="crt-scanlines fixed inset-0 z-30 opacity-45" />
@@ -177,12 +179,20 @@ export function TerminalShell({
         </div>
       </header>
 
-      <div className="relative z-10 flex min-h-0 flex-1">
+      <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
+        {/* Mobile drawer backdrop */}
+        {sidebarOpen && (
+          <div
+            className="fixed inset-0 z-30 bg-black/70 lg:hidden"
+            onClick={() => setSidebarOpen(false)}
+          />
+        )}
+
         {/* Telemetry sidebar */}
         <aside
           className={`${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-          } fixed inset-y-12 left-0 z-20 w-72 shrink-0 overflow-y-auto border-r border-emerald-500/25 bg-[#060f0b]/95 p-4 transition-transform lg:static lg:translate-x-0`}
+          } scroll-terminal fixed inset-y-12 left-0 z-40 h-full w-72 shrink-0 overflow-y-auto overscroll-y-contain border-r border-emerald-500/25 bg-[#060f0b]/95 p-4 transition-transform lg:static lg:z-auto lg:translate-x-0`}
         >
           <div className="mb-5">
             <div
@@ -307,8 +317,11 @@ export function TerminalShell({
         </aside>
 
         {/* Terminal log + command deck */}
-        <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-8">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div
+            ref={scrollRef}
+            className="scroll-terminal min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-5 sm:px-8"
+          >
             <div className="mx-auto max-w-3xl space-y-6">
               {gameState.history.map((entry) => {
                 const statChanges = entry.stateDelta?.stats
@@ -425,7 +438,6 @@ export function TerminalShell({
                 </div>
               )}
 
-              <div ref={logEndRef} />
             </div>
           </div>
 

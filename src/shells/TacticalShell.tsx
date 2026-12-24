@@ -106,7 +106,7 @@ export function TacticalShell({
   const [customInput, setCustomInput] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const logEndRef = useRef<HTMLDivElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const latestTurn = gameState.history[gameState.history.length - 1];
   const isRunEnded = Boolean(gameState.isGameOver || latestTurn?.choices?.length === 0);
@@ -122,8 +122,10 @@ export function TacticalShell({
   } as CSSProperties;
 
   useEffect(() => {
-    logEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }, [gameState.history.length, isLoading]);
+    const el = scrollRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+  }, [gameState.history.length, isLoading, error]);
 
   useEffect(() => {
     if (!isLoading) {
@@ -148,7 +150,7 @@ export function TacticalShell({
   return (
     <div
       style={accentStyle}
-      className="tactical-bg font-tactical-body relative flex min-h-screen flex-col text-[#e5e7eb] selection:bg-red-500/30 selection:text-white"
+      className="tactical-bg font-tactical-body relative flex h-dvh flex-col overflow-hidden overscroll-y-none text-[#e5e7eb] selection:bg-red-500/30 selection:text-white"
     >
       {/* Top NATO Classification Strip */}
       <div className="relative z-40 flex h-7 shrink-0 items-center justify-between border-b border-[rgba(239,68,68,0.22)] bg-[#06070a] px-3 sm:px-5">
@@ -268,7 +270,7 @@ export function TacticalShell({
         </div>
       </header>
 
-      <div className="relative z-10 flex flex-1">
+      <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
         {/* Mobile drawer backdrop */}
         {sidebarOpen && (
           <div
@@ -279,7 +281,7 @@ export function TacticalShell({
 
         {/* Tactical Telemetry Sidebar */}
         <aside
-          className={`fixed inset-y-0 left-0 z-40 flex w-72 flex-col border-r border-[rgba(239,68,68,0.22)] bg-[#090b0f]/98 p-4 transition-transform lg:static lg:z-auto lg:translate-x-0 lg:bg-[#090b0f]/75 ${
+          className={`scroll-tactical fixed inset-y-0 left-0 z-40 flex h-full w-72 shrink-0 flex-col overflow-y-auto overscroll-y-contain border-r border-[rgba(239,68,68,0.22)] bg-[#090b0f]/98 p-4 transition-transform lg:static lg:z-auto lg:translate-x-0 lg:bg-[#090b0f]/75 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
@@ -405,8 +407,11 @@ export function TacticalShell({
         </aside>
 
         {/* Main Briefing Area */}
-        <main className="flex min-w-0 flex-1 flex-col">
-          <div className="flex-1 overflow-y-auto px-4 py-6 sm:px-8">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div
+            ref={scrollRef}
+            className="scroll-tactical min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-6 sm:px-8"
+          >
             <div className="mx-auto max-w-3xl space-y-6">
               {gameState.history.map((entry) => {
                 const statChanges = entry.stateDelta?.stats
@@ -562,7 +567,6 @@ export function TacticalShell({
                 </div>
               )}
 
-              <div ref={logEndRef} />
             </div>
           </div>
 

@@ -300,3 +300,78 @@
     animation: none;
   }
 }
+
+/* ============================
+   Diegetic Inner Scrollbars
+   ============================ */
+.scroll-terminal {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(52, 211, 153, 0.25) #050b08;
+}
+.scroll-terminal::-webkit-scrollbar {
+  width: 6px;
+}
+.scroll-terminal::-webkit-scrollbar-track {
+  background: #050b08;
+}
+.scroll-terminal::-webkit-scrollbar-thumb {
+  background-color: rgba(52, 211, 153, 0.25);
+  border-radius: 3px;
+}
+.scroll-terminal::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(52, 211, 153, 0.4);
+}
+
+.scroll-casefile {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(110, 86, 62, 0.38) rgba(233, 220, 192, 0.45);
+}
+.scroll-casefile::-webkit-scrollbar {
+  width: 6px;
+}
+.scroll-casefile::-webkit-scrollbar-track {
+  background: rgba(233, 220, 192, 0.45);
+}
+.scroll-casefile::-webkit-scrollbar-thumb {
+  background-color: rgba(110, 86, 62, 0.38);
+  border-radius: 3px;
+}
+.scroll-casefile::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(110, 86, 62, 0.55);
+}
+
+.scroll-manuscript {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(122, 108, 94, 0.28) transparent;
+}
+.scroll-manuscript::-webkit-scrollbar {
+  width: 6px;
+}
+.scroll-manuscript::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-manuscript::-webkit-scrollbar-thumb {
+  background-color: rgba(122, 108, 94, 0.28);
+  border-radius: 3px;
+}
+.scroll-manuscript::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(122, 108, 94, 0.45);
+}
+
+.scroll-tactical {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(239, 68, 68, 0.28) #08090c;
+}
+.scroll-tactical::-webkit-scrollbar {
+  width: 6px;
+}
+.scroll-tactical::-webkit-scrollbar-track {
+  background: #08090c;
+}
+.scroll-tactical::-webkit-scrollbar-thumb {
+  background-color: rgba(239, 68, 68, 0.28);
+  border-radius: 2px;
+}
+.scroll-tactical::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(239, 68, 68, 0.45);
+}
