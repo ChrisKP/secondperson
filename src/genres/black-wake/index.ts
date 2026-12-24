@@ -14,7 +14,7 @@ export const blackWakeGenre: GenreDefinition = {
   subtitle: 'North Atlantic Technothriller',
   tagline: 'Sub-surface intelligence & rules of engagement in the North Atlantic.',
   description:
-    'Shadow a quieted foreign ballistic-missile submarine through the GIUK Gap without breaking cover—or starting a shooting war.',
+    'Take the Conn of a Virginia-class SSN in the GIUK Gap. Track an unattributed quiet contact using passive acoustics, TMA, and strict Rules of Engagement.',
   shellPreset: 'tactical',
   accentColor: '#ef4444',
   isCustom: false,
@@ -31,7 +31,7 @@ export const blackWakeGenre: GenreDefinition = {
     muted: '#9ca3af',
     fontClass: 'font-tactical-display',
     badge: 'NATO SECRET // C2',
-    sampleLine: 'COVER 80% // BOAT 85% // ESCALATION 20%',
+    sampleLine: 'COVER 80% // WATCH 85% // ROE 20%',
   },
   Shell: TacticalShell,
 };

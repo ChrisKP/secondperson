@@ -166,7 +166,7 @@ export function TacticalShell({
               isGeneralQuarters ? 'bg-red-400' : 'bg-red-500/80'
             }`}
           />
-          {isGeneralQuarters ? 'GENERAL QUARTERS' : 'RIGGED FOR RED'}
+          {isGeneralQuarters ? 'BATTLE STATIONS TORPEDO' : 'RIGGED FOR ULTRA-QUIET'}
         </span>
       </div>
 
@@ -422,7 +422,7 @@ export function TacticalShell({
                           className="font-tactical-display rounded-[2px] border border-red-500/35 bg-red-950/35 px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.18em]"
                           style={{ color: 'var(--genre-accent)' }}
                         >
-                          SITREP // TURN {String(entry.turn).padStart(2, '0')}
+                          WATCH LOG // TURN {String(entry.turn).padStart(2, '0')}
                         </span>
                         <span className="font-mono-crt text-[11px] text-zinc-400">
                           {entry.actionSource === 'opening'
@@ -571,7 +571,7 @@ export function TacticalShell({
                 <div className="grid gap-2.5 sm:grid-cols-3">
                   {latestTurn.choices.map((choice, idx) => {
                     const riskMeta = riskBadge(choice.risk);
-                    const ordCode = `ORD-${String(idx + 1).padStart(2, '0')}`;
+                    const ordCode = `CONN-${String(idx + 1).padStart(2, '0')}`;
                     return (
                       <button
                         key={choice.id}
@@ -612,7 +612,7 @@ export function TacticalShell({
                     placeholder={
                       isRunEnded
                         ? 'PATROL TERMINATED — START A NEW PATROL ABOVE'
-                        : 'DIRECTIVE // ENTER CUSTOM ORDER...'
+                        : 'CONN // ISSUE ORDER TO WATCH TEAM...'
                     }
                     className="font-mono-crt w-full bg-transparent text-xs text-zinc-100 placeholder:text-zinc-600 focus:outline-none sm:text-[13px]"
                   />

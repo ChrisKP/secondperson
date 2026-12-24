@@ -16,7 +16,7 @@ Play in your browser: `https://<your-username>.github.io/<your-repo>/`
 - **Orbital Decay** *(Hard Sci-Fi Salvage · CRT Terminal)* — Stranded in an unpressurized cargo airlock aboard the *MV Kestrel* with a welded bulkhead, a drifting skiff, and an orbital decay clock ticking down.
 - **Dead Letter** *(1940s Noir · Manila Case File)* — A soaked envelope slides under your office door at 2:14 AM containing a locker key, a pawn ticket dated tomorrow, and your dead brother's signature.
 - **Thin Veil** *(Quiet Cosmic Horror · Lucidity-Reactive Manuscript)* — Three days inside the Alder Reach pumping house with a stalled tide line, a watch frozen at 11:42, and margin notes in your own handwriting.
-- **Black Wake** *(North Atlantic Submarine Technothriller · Tactical C2 Console)* — Shadow a quieted foreign ballistic-missile submarine through the GIUK Gap aboard *USS Halcyon (SSN-792)* under strict EMCON without starting a shooting war.
+- **Black Wake** *(North Atlantic Submarine Technothriller · Tactical C2 Console)* — Take the Conn of the *Virginia*-class *USS Halcyon (SSN-814)* in the GIUK Gap, tracking an unattributed quiet contact with passive acoustics, TMA, and strict Rules of Engagement.
 
 ## Getting Started (Connecting a Model)
 

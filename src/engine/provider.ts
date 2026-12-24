@@ -731,51 +731,51 @@ function generateMockTurn(
   if (genre.id === 'black-wake') {
     const scenes = [
       {
-        lead: `In red-lit Control, you execute "${actionText}". The trim pump cycles once beneath your deck plates while the towed array drinks in forty fathoms of cold Atlantic shear.`,
-        good: `The contact separates cleanly out of the ambient shipping lane. On the waterfall display, a seven-blade skew signature locks at forty-one hertz—definitely SIERRA-1, running slow and heavy over the transatlantic cable bed.`,
-        partial: `You hold the track across the eddy, though the turbine screws to the north shift course slightly—an ASW frigate turning to listen. Your fire-control solution remains coarse, and the margin beneath the thermocline is thinning.`,
-        bad: `A momentary cavitating surge from the screw rings off the thermal layer. Seconds later, an active high-frequency sonar ping cracks against Halcyon's sail—flat, metallic, and unmistakably aimed down your throat.`,
+        lead: `From the Conn under red battle lights, you order "${actionText}". The Pilot acknowledges with a crisp repeat-back as the fly-by-wire planes settle Halcyon smoothly beneath the sonic layer.`,
+        good: `'Conn, Sonar—bearing rate shift on Sierra-One, now two-eight-eight, drawing left zero-point-four degrees per minute.' Your FTOW locks the leg into AN/BYG-1 and calls out the Ekelund convergence: range is resolving near 6,400 yards. Contact promoted to Master-One—a quieted nuclear plant hovering over the transatlantic fiber trunk.`,
+        partial: `The TB-29A stays quiet enough to hold the 50-hertz plant tonal, though Sierra-Two's twin-screw broadband wash bleeds across the north quadrant and degrades the bearing rate. You have a loose TMA ellipse, not yet a firing-point track.`,
+        bad: `A momentary trim-pump surge thumps forward through the hull frame as you clear the turn. Seconds later, Sonar snaps into the 21MC: 'Conn, Sonar—active chirp, bearing two-eight-nine, probable mid-frequency intercept! Sounds like Sierra-One just swung into a baffle-clear and heard us.'`,
         choices: [
-          { id: 'a', label: 'Slip deeper below the layer and rig for ultra-quiet', risk: 'low' as const },
-          { id: 'b', label: 'Classify the northbound surface screws on ESM/passive', risk: 'medium' as const },
-          { id: 'c', label: 'Close within 1,500 yards to record SIERRA-1 shaft harmonics', risk: 'high' as const },
+          { id: 'a', label: 'Order Pilot slow to 3 knots and stay below the layer to refine Master-One passively', risk: 'low' as const },
+          { id: 'b', label: 'Come right 60 degrees for a second TMA cross-leg while monitoring DEMON blade rates', risk: 'medium' as const },
+          { id: 'c', label: 'Shift depth above the layer to 150 feet and prep photonics mast #1 for an ESM sweep', risk: 'high' as const },
         ],
-        item: 'Verified Blade-Rate Tape',
-        flag: 'sierra_1_classified',
+        item: 'BYG-1 TMA Solution (Master-1)',
+        flag: 'master_1_solution',
       },
       {
-        lead: `You commit to "${actionText}". The watchstanders barely whisper as the bathythermograph trace bends across the plot table.`,
-        good: `Your crew executes without a single dropped wrench. An updated fleet burst confirms no weapons release authorization—only a standing order to maintain continuous track and verify whether SIERRA-1 deploys a seabed package.`,
-        partial: `You copy half the traffic before a maritime patrol aircraft radar sweeps the horizon. The Executive Officer orders the mast lowered two seconds early; you have the theater code, but your position confidence just narrowed.`,
-        bad: `A hydraulic relief valve coughs loudly in the torpedo room during the maneuver. Control goes dead silent as the sonar chief taps his headset: SIERRA-1 just went dead slow and turned his bow directly toward bearing 115.`,
+        lead: `You execute "${actionText}". In the dim red glow of Control, the COW tracks depth-to-layer margin while the EOOW confirms Maneuvering is holding steady on ultra-quiet.`,
+        good: `The Floating Wire Antenna streams clean beneath the winter thermocline and pulls down the VLF broadcast with zero surface exposure. SUBLANT tasking confirms EMCON stays tight: trail Master-One passively, verify any seabed activity, and do not flood Mk 48 tubes without hostile intent.`,
+        partial: `You capture the priority message group before a low-frequency fade drops the tail end of the traffic. Control logs the updated ROE posture, though the antenna drag nudged your towed array slightly off its optimal horizontal trim.`,
+        bad: `A pressure-hull valve transient pops faintly in Maneuvering during the evolution. On the LOFAR waterfall, Sierra-One's 50-hertz line abruptly shifts frequency—a probable *Yasen-M* or GUGI host boat cutting speed to transition dead quiet and listen back down your bearing.`,
         choices: [
-          { id: 'a', label: 'Hold depth and let the cold eddy mask your thermal wake', risk: 'low' as const },
-          { id: 'b', label: 'Draft an EYES ONLY flash SITREP for delayed ELF burst', risk: 'medium' as const },
-          { id: 'c', label: 'Open outer door on Tube 1 as a silent deterrence check', risk: 'high' as const },
+          { id: 'a', label: 'Hold course at 4 knots ultra-quiet and let the cold eddy stabilize the acoustic picture', risk: 'low' as const },
+          { id: 'b', label: 'Cross-check Sierra-One narrowband harmonics against the TB-29A LOFAR gram', risk: 'medium' as const },
+          { id: 'c', label: 'Prep for a rapid PD HDR mast SATCOM burst after clearing baffles at 150 feet', risk: 'high' as const },
         ],
-        item: 'Decoded Fleet Tasking Sheet',
-        flag: 'giuk_patrol_confirmed',
+        item: 'VLF Broadcast Copy (SUBLANT)',
+        flag: 'vlf_copy_complete',
       },
       {
-        lead: `You order "${actionText}". Stale coffee trembles in the fire-control cup holder as the hull answers the rudder in slow, heavy degrees.`,
-        good: `The acoustic geometry tilts in Halcyon's favor. Through the passive narrowband, you catch a clean decoupling clunk near the seabed trunk—proof enough to log under the ROE binder without breaking EMCON.`,
-        partial: `The decoy wash buys you breathing room, though engineering logs a slight rise in port main bearing temperature. You stay unpinged for now, but your acoustic cushion is shrinking.`,
-        bad: `The aggressive turn pushes Halcyon momentarily across the layer into the surface duct. Across the hydrophones, a distant active sonar shifts from search mode to a tight, repeating track.`,
+        lead: `You pass the order: "${actionText}". Watchstanders relay acknowledgments quietly across the 21MC while the XBT trace curves sharply across the plotting board.`,
+        good: `Sonar confirms all clear around the stern arc after the baffle clear. FTOW's DEMON readout isolates a slow seven-blade harmonic and a faint metallic decoupling transient—enough evidence to support positive classification under the SUBLANT ROE card without compromising EMCON.`,
+        partial: `The turn clears your baffles cleanly, though flow noise briefly masks Sierra-Two's closing bearing rate. Your watch team regains the line after two minutes, leaving a slightly wider uncertainty box on the BYG-1 plot.`,
+        bad: `Your speed crosses cavitation margin during the climb toward the layer. The towed array washes out in broadband flow noise, and a sharp knuckle-decoy transient blooms off bearing 290 as the Russian CO executes a textbook counter-detection dive.`,
         choices: [
-          { id: 'a', label: 'Drop to bare steerageway and isolate noisy auxiliaries', risk: 'low' as const },
-          { id: 'b', label: 'Shift the plot to track the fiber-optic trunk anomaly', risk: 'medium' as const },
-          { id: 'c', label: 'Break EMCON to warn COMSUBLANT immediately', risk: 'high' as const },
+          { id: 'a', label: 'Slow to bare steerageway, re-rig ultra-quiet, and re-acquire on the bow array', risk: 'low' as const },
+          { id: 'b', label: 'Conduct an all-around deep-to-PD sonar sweep at 150 feet before deciding on ESM', risk: 'medium' as const },
+          { id: 'c', label: 'Flood and equalize Tubes 1 and 2 as a defensive Mk 48 ADCAP Mod 7 precaution', risk: 'high' as const },
         ],
-        item: 'Seabed Anomaly Bathy-Plot',
-        flag: 'cable_trunk_contact',
+        item: 'DEMON Blade-Rate Plot',
+        flag: 'baffles_cleared',
       },
     ];
     const scene = scenes[seed % scenes.length];
     const outcomeParagraph =
       isFailure ? scene.bad : isPartial ? scene.partial : scene.good;
     const closing = isCrit
-      ? 'Better yet, the ocean cooperates—your sonar chief logs a textbook bearing rate with zero counter-detection.'
-      : 'At four hundred feet, the North Atlantic gives nothing back easily. Every knot you add is a confession.';
+      ? 'Control stays dead quiet—the Sonar Sup taps his console with a tight nod: textbook passive geometry, zero counter-detection.'
+      : 'Sixty feet below the winter sonic layer depth, patience is the only weapon that does not announce your bearing.';
 
     const delta: StateDelta = {
       stats: isFailure
@@ -941,7 +941,7 @@ function buildMockStoryLedger(
       : genreTitle === 'Dead Letter'
         ? 'Rain-slicked harbor district (1947)'
         : genreTitle === 'Black Wake'
-          ? 'USS Halcyon (SSN-792) — GIUK Gap, 140nm SW of Keflavik'
+          ? 'USS Halcyon (SSN-814) — GIUK Gap, 420 ft below layer'
           : 'Alder Reach pumping house';
 
   return [

@@ -16,7 +16,7 @@ export const BLACK_WAKE_STATS: StatDefinition[] = [
   },
   {
     key: 'readiness',
-    label: 'Boat & Crew',
+    label: 'Boat & Watch',
     initial: 85,
     min: 0,
     max: 100,
@@ -25,11 +25,11 @@ export const BLACK_WAKE_STATS: StatDefinition[] = [
     gameOverAt: 'min',
     unit: '%',
     description:
-      'Hull integrity, engineering systems, and watchstander discipline.',
+      'Hull/plant margin, TMA solution quality, and watchstander discipline.',
   },
   {
     key: 'escalation',
-    label: 'Crisis Escalation',
+    label: 'ROE / Crisis',
     initial: 20,
     min: 0,
     max: 100,
@@ -38,38 +38,43 @@ export const BLACK_WAKE_STATS: StatDefinition[] = [
     gameOverAt: 'max',
     unit: '%',
     description:
-      'Geopolitical and tactical heat (0 is routine patrol, 100 is open warfare).',
+      'Geopolitical and ROE heat (0 is covert shadow, 100 is open hostilities).',
   },
 ];
 
 export const BLACK_WAKE_INVENTORY: string[] = [
-  'FLASH-OVERRIDE ROE Binder',
-  'Towed-Array Acoustic Printout',
-  'Encrypted ELF Burst Pad',
+  'SUBLANT ROE Card (FLASH)',
+  'TB-29A Narrowband LOFAR Gram',
+  'Bathythermograph (XBT) Trace',
 ];
 
 export const BLACK_WAKE_FLAGS: Record<string, boolean | string> = {
   emcon_active: true,
-  sierra_1_transient: true,
+  rigged_ultra_quiet: true,
+  sierra_1_bearing_only: true,
+  below_layer: true,
 };
 
 export const BLACK_WAKE_OPENING: GenreOpeningScene = {
   narrative:
-    "Control is rigged for red. At 420 feet, just beneath the winter thermocline, the only sounds are the low hum of the fire-control consoles and the steady click of the helmsman's trim adjustments. Two minutes ago, Sonar lost SIERRA-1—a Borei-class boomer that should be sitting under the Arctic ice—when it slipped into a cold-water eddy three thousand yards off your port bow.\n\nThe sonar chief leans over the waterfall display and taps a faint, rhythmic transient on bearing 295. 'Con, Sonar. Narrow-band spike at forty hertz—could be a flooded outer torpedo door, or a subsea crawler decoupling. Also picking up high-speed turbine screws twelve miles north, closing.' Your Executive Officer looks across the plot table. Fleet rules of engagement forbid breaking radio silence unless you have positive identification of hostile intent.",
+    "Control is rigged for red and ultra-quiet. You have the Conn at 420 feet, sixty feet below the winter sonic layer depth, making turns for four knots on course 310 to keep flow noise off the TB-29A towed array. Forty minutes ago, Sonar held a faint, intermittent 50-hertz plant tonal on bearing 295—consistent with a quieted Russian nuclear plant—before it faded into a cold-water eddy near the transatlantic fiber trunk.\n\nThe Sonar Supervisor leans back from the LOFAR waterfall and keys the 21MC. 'Conn, Sonar—regained Sierra-One on the towed array, bearing two-niner-two, drawing left slowly. Faint low-frequency transient just popped at thirty-eight hertz: sounds like a flood-and-equalize or a UUV cradle unlatching. Also holding a new broadband surface contact, Sierra-Two, bearing zero-one-five, high-speed twin-screw turbine, closing.' Your FTOW looks up from the BYG-1 plot: you have bearing only—no range solution yet—and SUBLANT ROE requires positive classification before breaking EMCON.",
   choices: [
     {
       id: 'a',
-      label: 'Creep to 3 knots along the thermal layer to close bearing 295 passively',
+      label:
+        'Order Pilot left to 240 at 4 knots for a passive TMA leg to build range on Sierra-One',
       risk: 'low',
     },
     {
       id: 'b',
-      label: 'Come to periscope depth to copy the encrypted ELF/SATCOM fleet burst',
+      label:
+        'Reel out the Floating Wire Antenna below the layer to copy the VLF broadcast without going to PD',
       risk: 'medium',
     },
     {
       id: 'c',
-      label: "Flood Tubes 1 and 2 and send a single active sonar ping to force SIERRA-1's hand",
+      label:
+        'Come above the layer to 150 feet, clear baffles, and prep for a quick PD ESM/HDR burst',
       risk: 'high',
     },
   ],
@@ -79,7 +84,9 @@ export const BLACK_WAKE_OPENING: GenreOpeningScene = {
     removeItems: [],
     setFlags: {
       emcon_active: true,
-      sierra_1_transient: true,
+      rigged_ultra_quiet: true,
+      sierra_1_bearing_only: true,
+      below_layer: true,
     },
   },
 };
