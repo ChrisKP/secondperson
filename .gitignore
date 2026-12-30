@@ -21,7 +21,17 @@ Thumbs.db
 
 # Local session notes
 HANDOFF.md
-
 handoff.md
 
-HANDOFF.md
+# Security hygiene
+*.pem
+*.db
+*.db-wal
+*.db-shm
+data/
+backups/
+picnic_session.json
+keep_token.json
+
+# Local AI session notes
+GEMINI.md
